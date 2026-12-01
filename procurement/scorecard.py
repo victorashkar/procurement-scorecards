@@ -1,6 +1,23 @@
 """Supplier scorecards: five measured facts turned into one score and grade."""
 
+from collections import namedtuple
+
 from procurement import matching
+
+# metric -> (weight, value worth 0 points, value worth 100 points).
+# In between, points rise in a straight line. These are judgement calls; change
+# them to suit the business.
+RULES = {
+    "on_time": (30, 0.80, 0.98),
+    "quality": (25, 0.95, 0.999),
+    "fill": (15, 0.90, 1.00),
+    "price": (15, 0.05, 0.00),  # 5% above contract earns nothing
+    "billing": (15, 0.85, 0.99),
+}
+GRADES = [(85, "A"), (70, "B"), (55, "C"), (0, "D")]
+MIN_LINES = 10  # with fewer lines, one late truck would decide the grade
+
+Scorecard = namedtuple("Scorecard", "supplier_id name lines score grade metrics points")
 
 # Only PO lines promised inside the period count, so an order that is not due
 # yet cannot make a supplier look late.
@@ -73,3 +90,42 @@ def measure(conn, start, end, problems=None):
     for supplier_id, count in billed.items():
         metrics[supplier_id]["billing"] = clean[supplier_id] / count
     return metrics
+
+
+def points_for(value, zero, full):
+    """Place a value on the straight line from zero (0 points) to full (100)."""
+    share = (value - zero) / (full - zero)
+    return 100 * min(1.0, max(0.0, share))
+
+
+def score(metrics, rules=RULES):
+    """Return (overall score or None, {metric: points}).
+
+    A metric that could not be measured is left out and the other weights are
+    scaled up, so a supplier is not punished for having no contract.
+    """
+    points = {name: points_for(metrics[name], zero, full)
+              for name, (_, zero, full) in rules.items() if metrics[name] is not None}
+    total_weight = sum(rules[name][0] for name in points)
+    if not total_weight:
+        return None, points
+    return sum(rules[name][0] * earned for name, earned in points.items()) / total_weight, points
+
+
+def grade_for(overall, lines, min_lines=MIN_LINES):
+    if overall is None or lines < min_lines:
+        return "NR"  # not rated
+    return next(letter for limit, letter in GRADES if overall >= limit)
+
+
+def build(conn, start, end, problems=None, rules=RULES, min_lines=MIN_LINES):
+    """Scorecards for every active supplier: rated ones first, best first."""
+    names = dict(conn.execute("SELECT supplier_id, name FROM suppliers"))
+    cards = []
+    for supplier_id, metrics in measure(conn, start, end, problems).items():
+        overall, points = score(metrics, rules)
+        cards.append(Scorecard(
+            supplier_id, names[supplier_id], metrics["lines"], overall,
+            grade_for(overall, metrics["lines"], min_lines), metrics, points))
+    cards.sort(key=lambda c: (c.grade == "NR", -(c.score or 0), c.supplier_id))
+    return cards
