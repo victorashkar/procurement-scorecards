@@ -172,25 +172,25 @@ class Generator:
             self.deliver_and_bill(po, habits)
 
     def deliver_and_bill(self, po, habits):
-        error = None
-        if self.random.random() < habits["billing"]:
-            error = self.random.choice(["PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"])
-            self.tables["true_exceptions"].append(
-                {"po_line_id": po["po_line_id"], "kind": error})
         po_cents = round(float(po["unit_price"]) * 100)
         due = date.fromisoformat(po["promised_date"])
 
+        # A quarter of orders arrive, and are billed, in two equal shipments.
+        parts = 2 if po["quantity"] % 2 == 0 and self.random.random() < 0.25 else 1
+        size = po["quantity"] // parts
+        # Now and then the last shipment never comes.
+        parts_delivered = parts - 1 if self.random.random() < 0.02 else parts
+
+        # An order that was never delivered or billed cannot have a billing error.
+        error = None
+        if parts_delivered and self.random.random() < habits["billing"]:
+            error = self.random.choice(["PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"])
+            self.tables["true_exceptions"].append(
+                {"po_line_id": po["po_line_id"], "kind": error})
         if error == "NO_RECEIPT":
             self.add_invoice(po, due, po["quantity"], po_cents)
             return
 
-        # A quarter of orders arrive, and are billed, in two equal shipments.
-        parts = 2 if po["quantity"] % 2 == 0 and self.random.random() < 0.25 else 1
-        if self.random.random() < 0.02:
-            parts_delivered = parts - 1  # the last shipment never came
-        else:
-            parts_delivered = parts
-        size = po["quantity"] // parts
         for part in range(parts_delivered):
             arrived = self.arrival(due, habits["late"])
             rejected = self.rejected_units(size, habits["reject"])

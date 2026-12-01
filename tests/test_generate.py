@@ -27,6 +27,12 @@ class GeneratorTests(unittest.TestCase):
         planted = Counter(r["kind"] for r in Generator(2000).build()["true_exceptions"])
         self.assertEqual(set(planted), {"PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"})
 
+    def test_errors_are_only_planted_on_billed_lines(self):
+        tables = Generator(3000).build()
+        billed = {row["po_line_id"] for row in tables["invoices"]}
+        for planted in tables["true_exceptions"]:
+            self.assertIn(planted["po_line_id"], billed)
+
     def test_too_many_suppliers_is_refused(self):
         with self.assertRaises(ValueError):
             Generator(10, suppliers=1000).build()
