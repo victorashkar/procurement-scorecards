@@ -163,7 +163,7 @@ def build(conn, start, end, problems=None, rules=RULES, min_lines=MIN_LINES):
     return cards
 
 
-DueLine = namedtuple("DueLine", "po_line_id item promised last_date ordered received rejected "
+DueLine = namedtuple("DueLine", "po_line_id item promised_date last_date ordered received rejected "
                                 "price_cents contract_cents problems")
 
 DUE_LINES_SQL = """

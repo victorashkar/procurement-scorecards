@@ -1,0 +1,57 @@
+import csv
+import io
+import re
+import unittest
+
+from tests.web import SampleTestCase
+
+
+class SupplierPageTests(SampleTestCase):
+    def exported(self, query=""):
+        response = self.client.get("/suppliers/suppliers.csv" + query)
+        return list(csv.DictReader(io.StringIO(response.text)))
+
+    def test_list_shows_every_scored_supplier(self):
+        text = self.page("/suppliers/")
+        rows = self.exported()
+        self.assertGreater(len(rows), 20)
+        for row in rows:
+            self.assertIn(f"/suppliers/{row['supplier_id']}?", text)
+
+    def test_weights_change_the_score(self):
+        only_fill = ("?weight_on_time=0&weight_quality=0&weight_price=0&weight_billing=0"
+                     "&weight_fill=1")
+        for row in self.exported(only_fill):
+            expected = 100 * min(1, max(0, (float(row["fill"]) - 0.90) / 0.10))
+            self.assertAlmostEqual(float(row["score"]), expected, places=0)
+
+    def test_detail_parts_add_up_to_the_score(self):
+        rated = next(row for row in self.exported() if row["grade"] != "NR")
+        text = self.page(f"/suppliers/{rated['supplier_id']}")
+        self.assertIn(f"Score <strong>{rated['score']}</strong>", text)
+        earned = re.findall(r'<td class="number">[\d.]+%</td>\s*<td class="number">([\d.]+)</td>\s*</tr>',
+                            text)
+        self.assertGreaterEqual(len(earned), 4)
+        self.assertAlmostEqual(sum(map(float, earned)), float(rated["score"]), delta=0.3)
+        self.assertEqual(text.count("<tr>\n      <td>L"), int(rated["lines"]))
+
+    def test_supplier_below_the_minimum_is_not_rated(self):
+        supplier_id = self.exported()[0]["supplier_id"]
+        self.assertIn("1000 lines are needed",
+                      self.page(f"/suppliers/{supplier_id}?min_lines=1000"))
+
+    def test_wrong_weights_are_explained(self):
+        self.assertIn("Weight of Fill must be a whole number",
+                      self.page("/suppliers/?weight_fill=x", status=400))
+        zero = "&".join(f"weight_{m}=0" for m in ("on_time", "quality", "fill", "price", "billing"))
+        self.assertIn("At least one weight", self.page("/suppliers/?" + zero, status=400))
+
+    def test_unknown_supplier(self):
+        self.page("/suppliers/S999", status=404)
+
+    def test_empty_period(self):
+        self.assertIn("No order was due", self.page("/suppliers/?start=2030-01-01&end=2030-02-01"))
+
+
+if __name__ == "__main__":
+    unittest.main()

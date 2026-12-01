@@ -29,3 +29,5 @@ button { margin-top: 8px; border: 0; border-radius: 4px; background: var(--accen
 .facts dt { color: var(--muted); font-size: 13px; }
 .facts dd { margin: 0; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
 .hint { color: var(--muted); font-size: 13.5px; max-width: 75ch; }
+.bad { color: var(--bad); }
+input[type=number] { width: 7.5em; }

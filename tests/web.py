@@ -16,7 +16,9 @@ class WebTestCase(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.db = self.folder / "web.db"
-        self.client = create_app(self.db).test_client()
+        app = create_app(self.db)
+        app.testing = True  # an error in a page fails the test with its traceback
+        self.client = app.test_client()
 
     def page(self, url, status=200):
         response = self.client.get(url)

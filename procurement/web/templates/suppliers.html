@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Suppliers{% endblock %}
+{% block content %}
+<h1>Supplier scorecards</h1>
+<form class="filters">
+  {% include "_period.html" %}
+  {% for name, label in metric_names.items() %}
+  <label>{{ label }} weight
+    <input type="number" name="weight_{{ name }}" value="{{ rules[name][0] }}" min="0" max="100"></label>
+  {% endfor %}
+  <label>Lines needed for a grade <input type="number" name="min_lines" value="{{ min_lines }}" min="1"></label>
+  <button>Show</button>
+  <a href="{{ url_for('suppliers.export', **links) }}">Download CSV</a>
+</form>
+<p class="hint">Weights need not add up to 100; they are compared with each other. A supplier with fewer lines
+  than needed is shown as NR (not rated). Click a supplier to see how its score was made.</p>
+{{ chart }}
+<table>
+  <thead><tr><th>Supplier</th><th class="number">Lines</th><th class="number">Score</th><th>Grade</th>
+    {% for label in metric_names.values() %}<th class="number">{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for card in cards %}
+    <tr>
+      <td><a href="{{ url_for('suppliers.detail', supplier_id=card.supplier_id, **links) }}">{{ card.name }}</a></td>
+      <td class="number">{{ card.lines }}</td>
+      <td class="number">{{ "-" if card.score is none else "%.1f" | format(card.score) }}</td>
+      <td>{{ card.grade }}</td>
+      {% for name in metric_names %}<td class="number">{{ card.metrics[name] | percent }}</td>{% endfor %}
+    </tr>
+  {% else %}
+    <tr><td colspan="9">No order was due from a linked supplier in this period.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

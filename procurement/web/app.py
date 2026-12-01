@@ -8,7 +8,7 @@ from flask import Flask, abort, current_app, g, redirect, render_template, reque
 from procurement import db, workspace
 from procurement.parsing import format_money
 from procurement.report import percent
-from procurement.web import data_pages, overview_pages, spend_pages
+from procurement.web import data_pages, overview_pages, spend_pages, supplier_pages
 from procurement.web.inputs import InputError
 
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -20,7 +20,7 @@ def create_app(db_path="workspace.db"):
     app = Flask(__name__)
     app.config["DB_PATH"] = Path(db_path)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
-    for module in (overview_pages, spend_pages, data_pages):
+    for module in (overview_pages, spend_pages, supplier_pages, data_pages):
         app.register_blueprint(module.pages)
     app.add_template_filter(format_money, "money")
     app.add_template_filter(percent, "percent")

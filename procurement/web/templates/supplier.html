@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ card.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('suppliers.show', **links) }}">All suppliers</a></p>
+<h1>{{ card.name }}</h1>
+<p>{{ card.lines }} order lines due from {{ period.start }} to {{ period.end }}.
+  {% if card.score is none %}Nothing could be measured.
+  {% else %}Score <strong>{{ "%.1f" | format(card.score) }}</strong>, grade <strong>{{ card.grade }}</strong>.
+  {% endif %}
+  {% if card.grade == "NR" and card.lines < min_lines %}Not rated: {{ min_lines }} lines are needed for a grade.{% endif %}
+</p>
+
+<h2>How the score was made</h2>
+<table>
+  <thead><tr><th>Metric</th><th class="number">Measured</th><th class="number">0 points at</th><th class="number">100 points at</th>
+    <th class="number">Points</th><th class="number">Weight used</th><th class="number">Adds to score</th></tr></thead>
+  <tbody>
+  {% for part in parts %}
+    <tr>
+      <td>{{ metric_names[part.metric] }}</td>
+      <td class="number">{{ part.value | percent }}</td>
+      <td class="number">{{ part.zero | percent }}</td><td class="number">{{ part.full | percent }}</td>
+      {% if part.points is none %}<td colspan="3">not measured, its weight went to the others</td>
+      {% else %}
+      <td class="number">{{ "%.1f" | format(part.points) }}</td>
+      <td class="number">{{ part.share | percent }}</td>
+      <td class="number">{{ "%.1f" | format(part.earned) }}</td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+  {% if card.score is not none %}
+  <tfoot><tr><th colspan="6">Score</th><th class="number">{{ "%.1f" | format(card.score) }}</th></tr></tfoot>
+  {% endif %}
+</table>
+<p class="hint">Points rise in a straight line from the 0-point value to the 100-point value.
+  Adds to score = points x weight used.</p>
+
+<h2>Lines behind it</h2>
+<table>
+  <thead><tr><th>PO line</th><th>Item</th><th>Promised</th><th>Last delivery</th><th class="number">Ordered</th>
+    <th class="number">Received</th><th class="number">Rejected</th><th class="number">Price</th>
+    <th class="number">Contract</th><th>Billing problem</th></tr></thead>
+  <tbody>
+  {% for line in lines %}
+    <tr>
+      <td>{{ line.po_line_id }}</td><td>{{ line.item }}</td><td>{{ line.promised_date }}</td>
+      <td>{% if not line.last_date %}<span class="bad">none</span>{% elif line.last_date > line.promised_date %}<span class="bad">{{ line.last_date }} late</span>{% else %}{{ line.last_date }}{% endif %}</td>
+      <td class="number">{{ line.ordered }}</td><td class="number">{{ line.received }}</td>
+      <td class="number">{{ line.rejected }}</td><td class="number">{{ line.price_cents | money }}</td>
+      <td class="number">{{ "-" if line.contract_cents is none else line.contract_cents | money }}</td>
+      <td>{{ line.problems | join(", ") }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
