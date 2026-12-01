@@ -1,0 +1,148 @@
+"""Load CSV files into SQLite and report every row that had to be refused.
+
+A bad row never stops the load and is never silently fixed. It is put in a
+list with the file, the line number and the reason, so someone can correct it.
+"""
+
+import csv
+import sqlite3
+from collections import namedtuple
+from pathlib import Path
+
+from procurement.parsing import (
+    parse_count,
+    parse_date,
+    parse_money,
+    parse_quantity,
+    parse_rate,
+    parse_text,
+)
+
+Rejected = namedtuple("Rejected", "file line reason")
+
+# For each table: CSV column -> (database column, parser).
+# The order matters: a table must come after the tables it refers to.
+TABLES = {
+    "suppliers": {
+        "supplier_id": ("supplier_id", parse_text),
+        "name": ("name", parse_text),
+        "country": ("country", parse_text),
+        "payment_days": ("payment_days", parse_count),
+    },
+    "items": {
+        "item_id": ("item_id", parse_text),
+        "description": ("description", parse_text),
+        "category": ("category", parse_text),
+    },
+    "contracts": {
+        "contract_id": ("contract_id", parse_text),
+        "supplier_id": ("supplier_id", parse_text),
+        "item_id": ("item_id", parse_text),
+        "unit_price": ("unit_price_cents", parse_money),
+        "start_date": ("start_date", parse_date),
+        "end_date": ("end_date", parse_date),
+    },
+    "po_lines": {
+        "po_line_id": ("po_line_id", parse_text),
+        "po_number": ("po_number", parse_text),
+        "order_date": ("order_date", parse_date),
+        "supplier_name": ("supplier_name", parse_text),
+        "item_id": ("item_id", parse_text),
+        "quantity": ("quantity", parse_quantity),
+        "unit_price": ("unit_price_cents", parse_money),
+        "promised_date": ("promised_date", parse_date),
+    },
+    "receipts": {
+        "receipt_id": ("receipt_id", parse_text),
+        "po_line_id": ("po_line_id", parse_text),
+        "receipt_date": ("receipt_date", parse_date),
+        "quantity": ("quantity", parse_quantity),
+        "rejected": ("rejected", parse_count),
+    },
+    "invoices": {
+        "invoice_id": ("invoice_id", parse_text),
+        "invoice_number": ("invoice_number", parse_text),
+        "po_line_id": ("po_line_id", parse_text),
+        "invoice_date": ("invoice_date", parse_date),
+        "quantity": ("quantity", parse_quantity),
+        "unit_price": ("unit_price_cents", parse_money),
+    },
+    "fx_rates": {
+        "currency": ("currency", parse_text),
+        "usd_per_unit": ("usd_per_unit", parse_rate),
+    },
+    "rfqs": {
+        "rfq_id": ("rfq_id", parse_text),
+        "item_id": ("item_id", parse_text),
+        "annual_qty": ("annual_qty", parse_quantity),
+    },
+    "quotes": {
+        "quote_id": ("quote_id", parse_text),
+        "rfq_id": ("rfq_id", parse_text),
+        "supplier_id": ("supplier_id", parse_text),
+        "currency": ("currency", parse_text),
+        "min_order_qty": ("min_order_qty", parse_quantity),
+        "order_multiple": ("order_multiple", parse_quantity),
+        "freight_per_order": ("freight_order_cents", parse_money),
+        "freight_per_unit": ("freight_unit_cents", parse_money),
+        "duty_rate": ("duty_rate", parse_rate),
+        "lead_time_days": ("lead_time_days", parse_count),
+        "payment_days": ("payment_days", parse_count),
+    },
+    "price_breaks": {
+        "quote_id": ("quote_id", parse_text),
+        "from_qty": ("from_qty", parse_quantity),
+        "unit_price": ("unit_price_cents", parse_money),
+    },
+}
+
+
+def load_folder(conn, folder):
+    """Load every known CSV in the folder.
+
+    Returns ({table: rows loaded}, [Rejected, ...]). A missing file is fine,
+    for example when there are no quotes yet.
+    """
+    counts, rejected = {}, []
+    for table in TABLES:
+        path = Path(folder) / f"{table}.csv"
+        if path.exists():
+            counts[table], bad = load_file(conn, table, path)
+            rejected.extend(bad)
+    if not counts:
+        raise FileNotFoundError(f"no known CSV files in {folder}")
+    conn.commit()
+    return counts, rejected
+
+
+def load_file(conn, table, path):
+    """Load one CSV. Returns (rows loaded, [Rejected, ...])."""
+    columns = TABLES[table]
+    names = ", ".join(db_column for db_column, _ in columns.values())
+    marks = ", ".join("?" for _ in columns)
+    sql = f"INSERT INTO {table} ({names}) VALUES ({marks})"
+
+    loaded, rejected = 0, []
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        missing = [c for c in columns if c not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(f"{Path(path).name} lacks column(s): {', '.join(missing)}")
+        for row in reader:
+            try:
+                conn.execute(sql, _parse_row(row, columns))
+                loaded += 1
+            except (ValueError, sqlite3.IntegrityError) as error:
+                rejected.append(Rejected(Path(path).name, reader.line_num, str(error)))
+    return loaded, rejected
+
+
+def _parse_row(row, columns):
+    values = []
+    for csv_column, (_, parser) in columns.items():
+        try:
+            # A short row gives None for its missing cells.
+            values.append(parser(row[csv_column] or ""))
+        except ValueError as error:
+            raise ValueError(f"{csv_column}: {error}") from None
+    return values
