@@ -52,11 +52,17 @@ class NameMatcher:
             return Match(None, "review", 1.0)
         return self._closest(cleaned)
 
+    def candidates(self, typed):
+        """[(similarity, supplier_id)] of all suppliers, closest first."""
+        return [(score, supplier_id) for score, name in self._scored(clean(typed))
+                for supplier_id in self.by_clean_name[name]]
+
+    def _scored(self, cleaned):
+        return sorted(((similarity(cleaned, name), name) for name in self.by_clean_name),
+                      reverse=True)
+
     def _closest(self, cleaned):
-        scored = sorted(
-            ((similarity(cleaned, name), name) for name in self.by_clean_name),
-            reverse=True,
-        )
+        scored = self._scored(cleaned)
         if not scored:
             return Match(None, "review", 0.0)
         best, name = scored[0]
@@ -84,3 +90,49 @@ def link_po_lines(conn, **limits):
     )
     conn.commit()
     return matches
+
+
+Open = namedtuple("Open", "typed lines spend_cents candidates")
+
+
+def review_queue(conn, how_many=3):
+    """Typed names nobody has decided yet, most spend first."""
+    matcher = NameMatcher(conn.execute("SELECT supplier_id, name FROM suppliers"))
+    rows = conn.execute(
+        "SELECT supplier_name, count(*), sum(quantity * unit_price_cents) AS spend "
+        "FROM po_lines WHERE supplier_id IS NULL "
+        "AND supplier_name NOT IN (SELECT supplier_name FROM name_decisions) "
+        "GROUP BY supplier_name ORDER BY spend DESC, supplier_name").fetchall()
+    return [Open(typed, lines, cents, matcher.candidates(typed)[:how_many])
+            for typed, lines, cents in rows]
+
+
+def decide(conn, typed, supplier_id):
+    """Link every PO line with this typed name; None means not in the master list."""
+    lines = conn.execute("SELECT count(*) FROM po_lines WHERE supplier_name = ?",
+                         (typed,)).fetchone()[0]
+    if not lines:
+        raise ValueError(f"no PO line has the supplier name {typed!r}")
+    if supplier_id is not None and not conn.execute(
+            "SELECT 1 FROM suppliers WHERE supplier_id = ?", (supplier_id,)).fetchone():
+        raise ValueError(f"no supplier {supplier_id!r}")
+    conn.execute("INSERT INTO name_decisions VALUES (?, ?) "
+                 "ON CONFLICT (supplier_name) DO UPDATE SET supplier_id = excluded.supplier_id",
+                 (typed, supplier_id))
+    conn.execute("UPDATE po_lines SET supplier_id = ? WHERE supplier_name = ?",
+                 (supplier_id, typed))
+    conn.commit()
+
+
+def undo(conn, typed):
+    """Forget a decision, so the name is open again."""
+    if not conn.execute("DELETE FROM name_decisions WHERE supplier_name = ?", (typed,)).rowcount:
+        raise ValueError(f"there is no decision about {typed!r}")
+    conn.execute("UPDATE po_lines SET supplier_id = NULL WHERE supplier_name = ?", (typed,))
+    conn.commit()
+
+
+def decisions(conn):
+    """[(typed name, supplier name or None)]"""
+    return conn.execute("SELECT d.supplier_name, s.name FROM name_decisions d "
+                        "LEFT JOIN suppliers s USING (supplier_id) ORDER BY 1").fetchall()

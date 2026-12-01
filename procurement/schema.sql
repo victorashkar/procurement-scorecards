@@ -104,3 +104,10 @@ CREATE TABLE rejected_rows (
     line    INTEGER NOT NULL,
     reason  TEXT NOT NULL
 );
+
+-- What a person decided about a typed name. supplier_id is NULL when the vendor
+-- is not in the master list.
+CREATE TABLE name_decisions (
+    supplier_name  TEXT PRIMARY KEY,
+    supplier_id    TEXT REFERENCES suppliers
+);

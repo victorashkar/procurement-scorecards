@@ -65,5 +65,53 @@ class LinkTests(unittest.TestCase):
         self.assertIn("po_lines_by_typed_name", plan[0]["detail"])
 
 
+class DecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = empty_db()
+        self.addCleanup(self.conn.close)
+        for line, typed, quantity in (("L1", "Acme Stael Wrks", 10), ("L2", "Corner Shop", 90),
+                                      ("L3", "Acme Stael Wrks", 20)):
+            add_po(self.conn, line, supplier=None, quantity=quantity)
+            self.conn.execute("UPDATE po_lines SET supplier_name = ? WHERE po_line_id = ?",
+                              (typed, line))
+
+    def linked(self):
+        return [row[0] for row in
+                self.conn.execute("SELECT supplier_id FROM po_lines ORDER BY po_line_id")]
+
+    def test_queue_has_the_most_spend_first_and_the_closest_supplier_first(self):
+        queue = names.review_queue(self.conn)
+        self.assertEqual([(o.typed, o.lines, o.spend_cents) for o in queue],
+                         [("Corner Shop", 1, 90000), ("Acme Stael Wrks", 2, 30000)])
+        self.assertEqual(queue[1].candidates[0][1], "S1")
+
+    def test_decision_links_every_line_with_the_name(self):
+        names.decide(self.conn, "Acme Stael Wrks", "S1")
+        self.assertEqual(self.linked(), ["S1", None, "S1"])
+        self.assertEqual([o.typed for o in names.review_queue(self.conn)], ["Corner Shop"])
+
+    def test_not_in_the_list_leaves_the_queue_but_stays_unlinked(self):
+        names.decide(self.conn, "Corner Shop", None)
+        self.assertEqual(self.linked(), [None, None, None])
+        self.assertEqual([o.typed for o in names.review_queue(self.conn)], ["Acme Stael Wrks"])
+        self.assertEqual([tuple(row) for row in names.decisions(self.conn)],
+                         [("Corner Shop", None)])
+
+    def test_decision_can_be_changed_and_undone(self):
+        names.decide(self.conn, "Corner Shop", "S1")
+        names.decide(self.conn, "Corner Shop", "S2")
+        self.assertEqual(self.linked()[1], "S2")
+        names.undo(self.conn, "Corner Shop")
+        self.assertEqual(self.linked()[1], None)
+        self.assertEqual(len(names.review_queue(self.conn)), 2)
+
+    def test_unknown_name_supplier_or_decision(self):
+        for wrong in (lambda: names.decide(self.conn, "Nobody", "S1"),
+                      lambda: names.decide(self.conn, "Corner Shop", "S9"),
+                      lambda: names.undo(self.conn, "Corner Shop")):
+            with self.assertRaises(ValueError):
+                wrong()
+
+
 if __name__ == "__main__":
     unittest.main()
