@@ -187,7 +187,8 @@ class Generator:
         # An order that was never delivered or billed cannot have a billing error.
         error = None
         if parts_delivered and self.random.random() < habits["billing"]:
-            error = self.random.choice(["PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"])
+            error = self.random.choice(["PRICE", "QUANTITY", "OVER_ORDER", "DUPLICATE",
+                                        "NO_RECEIPT"])
             self.tables["true_exceptions"].append(
                 {"po_line_id": po["po_line_id"], "kind": error})
         if error == "NO_RECEIPT":
@@ -196,9 +197,12 @@ class Generator:
 
         for part in range(parts_delivered):
             arrived = self.arrival(due, habits["late"])
-            rejected = self.rejected_units(size, habits["reject"])
-            self.add_receipt(po, arrived, size, rejected)
-            accepted = size - rejected
+            shipped = size
+            if error == "OVER_ORDER" and part == 0:  # more than ordered is sent and billed
+                shipped += max(1, round(size * self.random.uniform(0.05, 0.25)))
+            rejected = self.rejected_units(shipped, habits["reject"])
+            self.add_receipt(po, arrived, shipped, rejected)
+            accepted = shipped - rejected
             if accepted == 0:
                 continue
             billed, cents = accepted, po_cents
@@ -289,7 +293,7 @@ class Generator:
             "freight_per_order": local(self.random.randint(5000, 60000) * (4 if overseas else 1)),
             "freight_per_unit": local(usd_cents * self.random.uniform(0.005, 0.03)),
             "duty_rate": self.random.choice(["0.025", "0.05", "0.075"]) if abroad else "0",
-            "lead_time_days": self.random.randint(35, 70) if overseas else self.random.randint(5, 25),
+            "lead_time_days": self.random.randint(*((35, 70) if overseas else (5, 25))),
             "payment_days": supplier["payment_days"],
         })
         for from_qty, factor in ((1, 1.0), (500, 0.96), (2000, 0.92)):

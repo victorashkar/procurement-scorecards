@@ -11,7 +11,16 @@ import platform
 import tempfile
 import time
 
-from procurement import db, landed_cost, loader, matching, names, quotes, scorecard, spend
+from procurement import (
+    db,
+    landed_cost,
+    loader,
+    matching,
+    names,
+    quotes,
+    scorecard,
+    spend,
+)
 from procurement.generate import Generator, write_csvs
 from procurement.report import percent, table
 
@@ -85,7 +94,7 @@ def match_counts(tables, problems):
     planted = {(row["po_line_id"], row["kind"]) for row in tables["true_exceptions"]}
     flagged = {(problem.po_line_id, problem.kind) for problem in problems}
     result = {}
-    for kind in (matching.PRICE, matching.QUANTITY, matching.DUPLICATE, matching.NO_RECEIPT):
+    for kind in matching.KINDS:
         a = {pair for pair in planted if pair[1] == kind}
         b = {pair for pair in flagged if pair[1] == kind}
         result[kind] = (len(a), len(b), len(a & b))

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from collections import Counter
 
-from procurement import db, loader
+from procurement import db, loader, matching
 from procurement.generate import Generator, write_csvs
 
 
@@ -25,7 +25,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_every_kind_of_error_is_planted(self):
         planted = Counter(r["kind"] for r in Generator(2000).build()["true_exceptions"])
-        self.assertEqual(set(planted), {"PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"})
+        self.assertEqual(set(planted), set(matching.KINDS))
 
     def test_errors_are_only_planted_on_billed_lines(self):
         tables = Generator(3000).build()
