@@ -67,7 +67,7 @@ def line(points, show, low=None, high=None):
     low = 0 if low is None else low
     high = max(values) if high is None else high
     span = (high - low) or 1
-    left, top, width, height = 90, 14, WIDTH - 110, 160
+    left, top, width, height = 90, 14, WIDTH - 130, 160
     step = width / max(1, len(points) - 1)
 
     def place(index, value):

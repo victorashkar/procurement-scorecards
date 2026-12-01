@@ -26,6 +26,16 @@ def connect(path, must_exist=True):
 
 
 def period(conn):
-    """First and last order date, or None when there are no orders."""
-    first, last = conn.execute("SELECT min(order_date), max(order_date) FROM po_lines").fetchone()
-    return (first, last) if first else None
+    """From the first order to the last thing recorded, or None without orders.
+
+    Receipts and invoices come after their order, so ending at the last order
+    would leave out lines that were already due and delivered.
+    """
+    first = conn.execute("SELECT min(order_date) FROM po_lines").fetchone()[0]
+    if first is None:
+        return None
+    last = conn.execute(
+        "SELECT max(day) FROM (SELECT max(order_date) AS day FROM po_lines "
+        "UNION ALL SELECT max(receipt_date) FROM receipts "
+        "UNION ALL SELECT max(invoice_date) FROM invoices)").fetchone()[0]
+    return first, last

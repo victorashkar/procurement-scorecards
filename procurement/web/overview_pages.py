@@ -3,7 +3,6 @@
 from flask import Blueprint, g, render_template, request
 
 from procurement import db, matching, names, scorecard, spend
-from procurement.parsing import format_money
 from procurement.web import charts
 from procurement.web.inputs import period
 
@@ -21,12 +20,12 @@ def show():
     total = spend.total(g.conn, *chosen)
     off_contract = sum(leak.spend_cents for leak in leaks)
     facts = [
-        ("Ordered", format_money(total)),
+        ("Ordered", charts.whole_dollars(total)),
         ("Suppliers used", len({card.supplier_id for card in cards})),
         ("Rated D", sum(card.grade == "D" for card in cards)),
-        ("Off contract", format_money(off_contract)),
+        ("Off contract", charts.whole_dollars(off_contract)),
         ("Billing problems", f"{len(problems):,}"),
-        ("Billed in error", format_money(sum(problem.cents for problem in problems))),
+        ("Billed in error", charts.whole_dollars(sum(problem.cents for problem in problems))),
         ("Names to review", len(names.review_queue(g.conn))),
     ]
     return render_template(
