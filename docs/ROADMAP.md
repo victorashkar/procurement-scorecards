@@ -14,9 +14,9 @@ first. Finished items are ticked and stay in the list.
 
 ## 2. Correct in the cases that happen in practice
 
-- [ ] ABC classes decided in whole cents, so a group exactly at 80% is not a rounding accident
-- [ ] Two suppliers or items with the same name are not added together
-- [ ] Deliveries and bills above the ordered quantity (over-shipment)
+- [x] ABC classes decided in whole cents, so a group exactly at 80% is not a rounding accident
+- [x] Two suppliers or items with the same name are not added together
+- [x] Deliveries and bills above the ordered quantity (over-shipment)
 - [ ] The scorecard charges overdue lines that never arrived
 - [ ] Credit notes (negative invoices) and returns
 - [ ] Orders for services, which have no receipt (two-way match)

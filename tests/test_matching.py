@@ -72,6 +72,23 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L1", quantity=50, number="A3", dated="2025-02-20")
         self.assertEqual(self.found(), [("DUPLICATE", 50000)])
 
+    def test_accepted_and_billed_above_the_order(self):
+        add_receipt(self.conn, "L1", quantity=120)
+        add_invoice(self.conn, "L1", quantity=120)
+        self.assertEqual(self.found(), [("OVER_ORDER", 20000)])
+        self.assertEqual(self.found(qty_tolerance=0.2), [])
+
+    def test_over_delivery_billed_as_ordered_is_fine(self):
+        add_receipt(self.conn, "L1", quantity=120)
+        add_invoice(self.conn, "L1", quantity=100)
+        self.assertEqual(self.found(), [])
+
+    def test_a_unit_is_never_at_risk_twice(self):
+        # 150 billed, 120 accepted, 100 ordered: 30 not accepted, 20 not ordered.
+        add_receipt(self.conn, "L1", quantity=130, rejected=10)
+        add_invoice(self.conn, "L1", quantity=150)
+        self.assertEqual(self.found(), [("QUANTITY", 30000), ("OVER_ORDER", 20000)])
+
     def test_one_line_can_have_two_problems(self):
         add_receipt(self.conn, "L1", quantity=90)
         add_invoice(self.conn, "L1", quantity=100, price=1100)
