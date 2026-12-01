@@ -82,7 +82,7 @@ Scorecard weights and limits are in `RULES` (`scorecard.py`):
 
 | Metric | Weight | 0 points at | 100 points at |
 |---|---|---|---|
-| On time: delivered lines whose last delivery met the promised date | 30 | 80% | 98% |
+| On time: due lines whose last delivery met the promised date | 30 | 80% | 98% |
 | Quality: received units that passed inspection | 25 | 95% | 99.9% |
 | Fill: ordered quantity that arrived | 15 | 90% | 100% |
 | Price: amount paid above contract price | 15 | 5% | 0% |
@@ -155,8 +155,8 @@ How to read this:
 - Spend is ordered value from POs, in US dollars. Only quotes have currencies.
 - Duty is charged on the goods price only. Safety stock, tooling costs and taxes
   are not modelled. Landed cost uses floats and is an estimate, not a ledger.
-- On time ignores lines that were never delivered; those lower the fill metric
-  instead.
+- On time looks at the last delivery only: a line that arrived 90% on the day and
+  10% a day later is late.
 - Scorecard weights, the 20% carrying rate and the other cost assumptions are
   judgement calls. They are constants in the code, not taken from a company.
 - A typo in the legal suffix ("Summit Trading IInc") is not recognised as a

@@ -35,9 +35,9 @@ received AS (
 )
 SELECT due.supplier_id,
        count(*) AS lines,
-       -- Share of delivered lines whose last delivery met the promised date.
-       1.0 * sum(received.last_date <= due.promised_date)
-           / count(received.po_line_id) AS on_time,
+       -- Share of due lines whose last delivery met the promised date. A line
+       -- with no delivery by the end of the period is overdue, so it is late.
+       1.0 * sum(coalesce(received.last_date <= due.promised_date, 0)) / count(*) AS on_time,
        -- Average share of the ordered quantity that arrived (0 if nothing did).
        avg(min(1.0, 1.0 * coalesce(received.quantity, 0) / due.quantity)) AS fill,
        -- Share of delivered units that passed inspection.

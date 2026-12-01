@@ -22,22 +22,28 @@ class MeasureTests(unittest.TestCase):
         add_receipt(self.conn, "L2", received="2025-01-31")  # on the day is on time
         self.assertEqual(self.metrics()["on_time"], 0.5)
 
-    def test_never_delivered_hurts_fill_but_not_on_time(self):
+    def test_never_delivered_is_late_and_unfilled(self):
         add_po(self.conn, "L1")
         add_receipt(self.conn, "L1")
         add_po(self.conn, "L2")
         metrics = self.metrics()
-        self.assertEqual((metrics["on_time"], metrics["fill"]), (1.0, 0.5))
+        self.assertEqual((metrics["on_time"], metrics["fill"]), (0.5, 0.5))
+
+    def test_delivery_after_the_period_is_still_overdue_inside_it(self):
+        add_po(self.conn, "L1", promised="2025-12-20")
+        add_receipt(self.conn, "L1", received="2026-01-05")
+        metrics = self.metrics()
+        self.assertEqual((metrics["on_time"], metrics["fill"]), (0.0, 0.0))
 
     def test_extra_units_do_not_raise_fill_above_one(self):
         add_po(self.conn, "L1")
         add_receipt(self.conn, "L1", quantity=300)
         self.assertEqual(self.metrics()["fill"], 1.0)
 
-    def test_nothing_delivered_leaves_on_time_and_quality_unknown(self):
+    def test_nothing_delivered_is_late_with_quality_unknown(self):
         add_po(self.conn, "L1")
         metrics = self.metrics()
-        self.assertIsNone(metrics["on_time"])
+        self.assertEqual(metrics["on_time"], 0.0)
         self.assertIsNone(metrics["quality"])
 
     def test_quality_is_by_units(self):
