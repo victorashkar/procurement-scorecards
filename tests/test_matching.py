@@ -1,0 +1,69 @@
+import unittest
+
+from procurement import matching
+from tests.helpers import add_invoice, add_po, add_receipt, empty_db
+
+
+class ThreeWayMatchTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = empty_db()
+        self.addCleanup(self.conn.close)
+        add_po(self.conn, "L1", quantity=100, price=1000)
+
+    def found(self, **limits):
+        return [(p.kind, p.cents) for p in matching.match_all(self.conn, **limits)]
+
+    def test_everything_agrees(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1")
+        self.assertEqual(self.found(), [])
+
+    def test_order_not_billed_yet_is_fine(self):
+        self.assertEqual(self.found(), [])
+
+    def test_price_above_tolerance(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", price=1020)
+        self.assertEqual(self.found(), [("PRICE", 2000)])
+        self.assertEqual(self.found(price_tolerance=0.02), [])
+
+    def test_price_exactly_at_tolerance_passes(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", price=1010)
+        self.assertEqual(self.found(), [])
+
+    def test_price_below_po_is_not_a_problem(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", price=900)
+        self.assertEqual(self.found(), [])
+
+    def test_billed_for_rejected_units(self):
+        add_receipt(self.conn, "L1", quantity=100, rejected=10)
+        add_invoice(self.conn, "L1", quantity=100)
+        self.assertEqual(self.found(), [("QUANTITY", 10000)])
+        self.assertEqual(self.found(qty_tolerance=0.2), [])
+
+    def test_billed_with_nothing_received(self):
+        add_invoice(self.conn, "L1")
+        self.assertEqual(self.found(), [("NO_RECEIPT", 100000)])
+
+    def test_same_number_in_another_format_is_a_duplicate(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", number="INV-0042")
+        add_invoice(self.conn, "L1", number="inv 0042", dated="2025-02-09")
+        self.assertEqual(self.found(), [("DUPLICATE", 100000)])
+
+    def test_new_number_for_the_same_bill_is_a_duplicate(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", number="A1")
+        add_invoice(self.conn, "L1", number="A2")
+        self.assertEqual(self.found(), [("DUPLICATE", 100000)])
+
+    def test_one_line_can_have_two_problems(self):
+        add_receipt(self.conn, "L1", quantity=90)
+        add_invoice(self.conn, "L1", quantity=100, price=1100)
+        self.assertEqual(self.found(), [("PRICE", 10000), ("QUANTITY", 10000)])
+
+
+if __name__ == "__main__":
+    unittest.main()
