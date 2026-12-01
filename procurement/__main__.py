@@ -52,6 +52,14 @@ def cmd_quotes(args):
     conn.close()
 
 
+def cmd_serve(args):
+    try:
+        from procurement.web.app import create_app
+    except ImportError:
+        raise OSError("Flask is missing, run: pip install -r requirements.txt") from None
+    create_app(args.db).run(port=args.port)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="python -m procurement")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -79,6 +87,11 @@ def build_parser():
             cmd.add_argument("--out", default="report.md")
         else:
             cmd.add_argument("rfq", nargs="*", help="RFQ ids, all if left out")
+
+    cmd = commands.add_parser("serve", help="start the web app on this computer")
+    cmd.add_argument("--db", default="workspace.db")
+    cmd.add_argument("--port", type=int, default=8000)
+    cmd.set_defaults(run=cmd_serve)
     return parser
 
 

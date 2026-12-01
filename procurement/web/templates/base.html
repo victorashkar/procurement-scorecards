@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} - Procurement scorecards</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <strong>Procurement scorecards</strong>
+    <nav>
+      <a href="{{ url_for('data.show') }}">Data</a>
+    </nav>
+  </header>
+  {% if source %}<p class="source">Data: {{ source }}</p>{% endif %}
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

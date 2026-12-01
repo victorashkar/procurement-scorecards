@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Data{% endblock %}
+{% block content %}
+<h1>Data</h1>
+{% if not source %}
+<p class="notice">No data is loaded yet. Load the sample or your own CSV files.</p>
+{% endif %}
+
+<section class="columns">
+  <form method="post" action="{{ url_for('data.sample') }}">
+    <h2>Synthetic sample</h2>
+    <p>Invented suppliers, orders, deliveries, bills and quotes. The same seed gives the same data.</p>
+    <label>PO lines <input name="lines" type="number" value="5000" min="50" max="50000"></label>
+    <label>Suppliers <input name="suppliers" type="number" value="60" min="2" max="128"></label>
+    <label>Seed <input name="seed" type="number" value="7" min="0"></label>
+    <button>Load sample</button>
+  </form>
+
+  <form method="post" action="{{ url_for('data.upload') }}" enctype="multipart/form-data">
+    <h2>Your CSV files</h2>
+    <p>Choose all files together. A load replaces the data that is here now.
+       {{ required | map('string') | join('.csv, ') }}.csv are needed, the others are optional.</p>
+    <input name="files" type="file" multiple accept=".csv,.txt">
+    <button>Load files</button>
+  </form>
+</section>
+
+{% if source %}
+<h2>Loaded rows</h2>
+<table>
+  <thead><tr><th>Table</th><th class="number">Rows</th></tr></thead>
+  <tbody>
+  {% for table, count in tables %}
+    <tr><td>{{ table }}</td><td class="number">{{ "{:,}".format(count) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Refused rows</h2>
+{% if rejected %}
+<p>These rows were left out. Correct them in the file and load again.</p>
+<table>
+  <thead><tr><th>File</th><th class="number">Line</th><th>Reason</th></tr></thead>
+  <tbody>
+  {% for bad in rejected %}
+    <tr><td>{{ bad.file }}</td><td class="number">{{ bad.line }}</td><td>{{ bad.reason }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>None.</p>
+{% endif %}
+{% endif %}
+
+<h2>Columns in each file</h2>
+<table>
+  <thead><tr><th>File</th><th>Columns</th></tr></thead>
+  <tbody>
+  {% for table, fields in columns.items() %}
+    <tr><td>{{ table }}.csv</td><td>{{ fields | join(", ") }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

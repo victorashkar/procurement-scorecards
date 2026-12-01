@@ -5,3 +5,4 @@ __pycache__/
 /report.md
 .venv/
 .DS_Store
+*.db.part
