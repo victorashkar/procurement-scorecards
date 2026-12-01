@@ -7,6 +7,9 @@ Money is kept as whole cents (an int), because adding floats such as
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+# Far above any real order; keeps quantity x price inside SQLite's 64-bit integers.
+LARGEST = 1_000_000_000
+
 
 def parse_money(text):
     """'$1,234.50' -> 123450 (cents). Raises ValueError if it is not money."""
@@ -19,6 +22,8 @@ def parse_money(text):
         raise ValueError(f"not a money amount: {text!r}")
     if amount < 0:
         raise ValueError(f"money amount is negative: {text!r}")
+    if amount > LARGEST:
+        raise ValueError(f"money amount is too large: {text!r}")
     return to_cents(amount)
 
 
@@ -64,6 +69,8 @@ def parse_count(text):
         raise ValueError(f"not a whole number: {text!r}") from None
     if number < 0:
         raise ValueError(f"number is negative: {text!r}")
+    if number > LARGEST:
+        raise ValueError(f"number is too large: {text!r}")
     return number
 
 

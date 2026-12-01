@@ -42,8 +42,8 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual([bad.line for bad in rejected], [3, 4, 5, 6])
         reasons = [bad.reason for bad in rejected]
         self.assertIn("quantity", reasons[0])
-        self.assertIn("FOREIGN KEY", reasons[1])
-        self.assertIn("UNIQUE", reasons[2])
+        self.assertEqual(reasons[1], "item_id: 'NOPE' is not in items.csv")
+        self.assertEqual(reasons[2], "po_line_id: already used by an earlier row")
         self.assertIn("order_date", reasons[3])
 
     def test_cannot_reject_more_than_was_received(self):
@@ -52,7 +52,8 @@ class LoaderTests(unittest.TestCase):
         self.write("receipts.csv", "receipt_id,po_line_id,receipt_date,quantity,rejected\n"
                                    "R1,L1,2025-01-20,10,11\n")
         _, rejected = loader.load_folder(self.conn, self.folder)
-        self.assertEqual([bad.file for bad in rejected], ["receipts.csv"])
+        self.assertEqual([(bad.file, bad.reason) for bad in rejected],
+                         [("receipts.csv", "rejected: more units rejected than received")])
 
     def test_excel_byte_order_mark_is_ignored(self):
         self.write("items.csv", "﻿item_id,description,category\nI9,Nut,Fasteners\n")
@@ -63,6 +64,19 @@ class LoaderTests(unittest.TestCase):
         self.write("items.csv", "item_id,description\nI9,Nut\n")
         with self.assertRaisesRegex(ValueError, "category"):
             loader.load_folder(self.conn, self.folder)
+
+    def test_file_that_is_not_utf8_text_is_named(self):
+        (self.folder / "items.csv").write_bytes(b"item_id,description,category\nI9,Caf\xe9,X\n")
+        with self.assertRaisesRegex(ValueError, "items.csv is not a UTF-8 CSV file"):
+            loader.load_folder(self.conn, self.folder)
+
+    def test_number_too_large_for_the_database_is_rejected(self):
+        self.write("po_lines.csv", PO_HEADER
+                   + "L1,PO1,2025-01-05,ACME,I1,99999999999999999999,2.50,2025-02-01\n"
+                   + "L2,PO1,2025-01-05,ACME,I1,1,9e30,2025-02-01\n")
+        _, rejected = loader.load_folder(self.conn, self.folder)
+        self.assertIn("too large", rejected[0].reason)
+        self.assertIn("too large", rejected[1].reason)
 
     def test_empty_folder_is_an_error(self):
         with self.assertRaises(FileNotFoundError):

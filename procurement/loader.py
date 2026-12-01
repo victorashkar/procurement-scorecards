@@ -107,7 +107,10 @@ def load_folder(conn, folder):
     for table in TABLES:
         path = Path(folder) / f"{table}.csv"
         if path.exists():
-            counts[table], bad = load_file(conn, table, path)
+            try:
+                counts[table], bad = load_file(conn, table, path)
+            except (UnicodeDecodeError, csv.Error) as error:
+                raise ValueError(f"{path.name} is not a UTF-8 CSV file: {error}") from error
             rejected.extend(bad)
     if not counts:
         raise FileNotFoundError(f"no known CSV files in {folder}")
@@ -130,11 +133,34 @@ def load_file(conn, table, path):
             raise ValueError(f"{Path(path).name} lacks column(s): {', '.join(missing)}")
         for row in reader:
             try:
-                conn.execute(sql, _parse_row(row, columns))
+                values = _parse_row(row, columns)
+                conn.execute(sql, values)
                 loaded += 1
-            except (ValueError, sqlite3.IntegrityError) as error:
+            except sqlite3.IntegrityError as error:
+                reason = _broken_rule(conn, table, values, error)
+                rejected.append(Rejected(Path(path).name, reader.line_num, reason))
+            except ValueError as error:
                 rejected.append(Rejected(Path(path).name, reader.line_num, str(error)))
     return loaded, rejected
+
+
+def _broken_rule(conn, table, values, error):
+    """Say in words why SQLite refused a row."""
+    if "UNIQUE" in str(error):
+        key = str(error).split(": ")[1].replace(f"{table}.", "")
+        return f"{key}: already used by an earlier row"
+    if "FOREIGN KEY" in str(error):
+        by_column = dict(zip((column for column, _ in TABLES[table].values()), values))
+        for link in conn.execute(f"PRAGMA foreign_key_list({table})").fetchall():
+            parent, value = link["table"], by_column.get(link["from"])
+            key = next(row["name"] for row in conn.execute(f"PRAGMA table_info({parent})")
+                       if row["pk"])
+            found = conn.execute(f"SELECT 1 FROM {parent} WHERE {key} = ?", (value,)).fetchone()
+            if value is not None and not found:
+                return f"{link['from']}: {value!r} is not in {parent}.csv"
+    if "CHECK" in str(error) and table == "receipts":
+        return "rejected: more units rejected than received"
+    return str(error)
 
 
 def _parse_row(row, columns):
