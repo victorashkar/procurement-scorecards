@@ -40,6 +40,13 @@ class SupplierPageTests(SampleTestCase):
         self.assertIn("1000 lines are needed",
                       self.page(f"/suppliers/{supplier_id}?min_lines=1000"))
 
+    def test_trend_is_drawn_when_the_period_holds_a_quarter(self):
+        supplier_id = next(r for r in self.exported() if int(r["lines"]) > 60)["supplier_id"]
+        self.assertIn("<circle", self.page(f"/suppliers/{supplier_id}"))
+        short = self.page(f"/suppliers/{supplier_id}?start=2024-05-02&end=2025-06-29")
+        self.assertIn("2024 Q3", short)
+        self.assertNotIn("2024 Q2", short)
+
     def test_methods_rank_the_same_suppliers(self):
         text = self.page("/suppliers/methods")
         rated = [row for row in self.exported() if row["grade"] != "NR"]

@@ -27,6 +27,7 @@ class OverviewTests(SampleTestCase):
 
     def test_wrong_dates_are_explained(self):
         self.assertIn("must be a date", self.page("/?start=soon", status=400))
+        self.assertIn("1900-01-01 or later", self.page("/?start=0001-01-01", status=400))
         self.assertIn("is after To", self.page("/?start=2025-02-01&end=2025-01-01", status=400))
 
 

@@ -2,12 +2,14 @@
 
 from flask import Blueprint, abort, g, render_template, request
 
-from procurement import cost_ratio, db, matching, scorecard
+from procurement import cost_ratio, db, matching, scorecard, trend
 from procurement.web import charts
 from procurement.web.export import csv_file
 from procurement.web.inputs import InputError, number, period, whole_number
 
 pages = Blueprint("suppliers", __name__, url_prefix="/suppliers")
+
+QUARTER_LINES = 3  # a quarter with fewer lines gets no point in the trend
 
 METRIC_NAMES = {"on_time": "On time", "quality": "Quality", "fill": "Fill",
                 "price": "Over contract", "billing": "Clean bills"}
@@ -87,8 +89,13 @@ def detail(supplier_id):
     card = next((card for card in cards if card.supplier_id == supplier_id), None)
     if card is None:
         abort(404)
+    history = trend.by_supplier(g.conn, *chosen, problems, rules, QUARTER_LINES)
+    history = history.get(supplier_id, [])
     return render_template(
-        "supplier.html", period=chosen, card=card, parts=scorecard.explain(card, rules),
+        "supplier.html", history=history, drop=trend.drop(history), quarter_lines=QUARTER_LINES,
+        trend_chart=charts.line([(q.quarter, q.score) for q in history],
+                                lambda score: f"{score:.0f}", 0, 100),
+        period=chosen, card=card, parts=scorecard.explain(card, rules),
         metric_names=METRIC_NAMES, min_lines=minimum,
         links={**link_values(chosen, rules), "min_lines": minimum},
         lines=scorecard.due_lines(g.conn, supplier_id, *chosen, problems))

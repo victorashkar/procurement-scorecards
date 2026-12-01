@@ -4,6 +4,8 @@ from collections import namedtuple
 
 from procurement.parsing import parse_date
 
+EARLIEST = "1900-01-01"
+
 Period = namedtuple("Period", "start end")
 
 
@@ -47,6 +49,8 @@ def period(values, default):
             dates.append(parse_date(text) if text else fallback)
         except ValueError:
             raise InputError(f"{label} must be a date such as 2025-03-31, not {text!r}.") from None
+    if dates[0] < EARLIEST:
+        raise InputError(f"From must be {EARLIEST} or later, not {dates[0]}.")
     if dates[0] > dates[1]:
         raise InputError(f"From ({dates[0]}) is after To ({dates[1]}).")
     return Period(*dates)
