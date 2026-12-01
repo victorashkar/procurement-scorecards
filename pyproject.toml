@@ -1,7 +1,7 @@
 [project]
 name = "procurement-scorecards"
 version = "0.1.0"
-description = "Supplier scorecards, landed-cost quote comparison and spend analysis from purchase-order CSVs"
+description = "Web app for supplier scorecards, landed-cost quote comparison and spend analysis from purchase-order CSVs"
 requires-python = ">=3.9"
 dependencies = ["Flask==3.1.3"]
 
