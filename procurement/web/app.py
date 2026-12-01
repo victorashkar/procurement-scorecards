@@ -11,6 +11,7 @@ from procurement.report import percent
 from procurement.web import (
     data_pages,
     invoice_pages,
+    name_pages,
     overview_pages,
     quote_pages,
     spend_pages,
@@ -28,7 +29,7 @@ def create_app(db_path="workspace.db"):
     app.config["DB_PATH"] = Path(db_path)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
     for module in (overview_pages, spend_pages, supplier_pages, quote_pages, invoice_pages,
-                   data_pages):
+                   name_pages, data_pages):
         app.register_blueprint(module.pages)
     app.add_template_filter(format_money, "money")
     app.add_template_filter(percent, "percent")

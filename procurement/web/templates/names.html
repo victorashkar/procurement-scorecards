@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Supplier names{% endblock %}
+{% block content %}
+<h1>Supplier names to review</h1>
+<p class="hint">These names were typed on orders and are not close enough to one supplier to be linked automatically.
+  Until you decide, their spend is shown as unlinked and counts for no supplier. A new load of data starts the list again.</p>
+<table>
+  <thead><tr><th>Typed name</th><th class="number">Lines</th><th class="number">Spend</th><th>Closest (similarity)</th><th>Decision</th></tr></thead>
+  <tbody>
+  {% for open in queue %}
+    <tr>
+      <td>{{ open.typed }}</td><td class="number">{{ open.lines }}</td><td class="number">{{ open.spend_cents | money }}</td>
+      <td>{% for score, id in open.candidates %}{{ name_of[id] }} ({{ "%.2f" | format(score) }}){{ "" if loop.last else ", " }}{% endfor %}</td>
+      <td>
+        <form method="post" action="{{ url_for('names.decide') }}" class="inline">
+          <input type="hidden" name="typed" value="{{ open.typed }}">
+          <select name="supplier_id" aria-label="Supplier for {{ open.typed }}">
+            <option value="">choose</option>
+            <option value="{{ not_listed }}">not in our list</option>
+            {% for score, id in open.candidates %}<option value="{{ id }}">{{ name_of[id] }}</option>{% endfor %}
+            <optgroup label="All suppliers">
+            {% for supplier in suppliers %}<option value="{{ supplier.supplier_id }}">{{ supplier.name }}</option>{% endfor %}
+            </optgroup>
+          </select>
+          <button>Save</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Every name is linked or decided.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Decided by hand</h2>
+<table>
+  <thead><tr><th>Typed name</th><th>Supplier</th><th></th></tr></thead>
+  <tbody>
+  {% for typed, name in decisions %}
+    <tr><td>{{ typed }}</td><td>{{ name or "not in our list" }}</td>
+      <td><form method="post" action="{{ url_for('names.undo') }}" class="inline">
+        <input type="hidden" name="typed" value="{{ typed }}"><button>Undo</button></form></td></tr>
+  {% else %}
+    <tr><td colspan="3">None.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
