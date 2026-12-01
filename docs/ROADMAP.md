@@ -5,12 +5,13 @@ first. Finished items are ticked and stay in the list.
 
 ## 1. Use it without a command line
 
-- [ ] Web app that starts in two commands and loads sample data or CSV files
-- [ ] Overview, spend, supplier, quote and invoice pages with charts
-- [ ] Every result can be opened to see the rows and the arithmetic behind it
-- [ ] CSV export of every table
-- [ ] Clear messages for no data, wrong files and wrong input
-- [ ] A person can decide the supplier names the matcher left open
+- [x] Web app that starts in two commands and loads sample data or CSV files
+- [x] Overview, spend, supplier, quote and invoice pages with charts
+- [x] Every result can be opened to see the rows and the arithmetic behind it
+- [x] CSV export of spend, scorecards, quotes and invoice problems
+- [ ] CSV export of the name review, the method comparison and the lines of one supplier
+- [x] Clear messages for no data, wrong files and wrong input
+- [x] A person can decide the supplier names the matcher left open
 
 ## 2. Correct in the cases that happen in practice
 
@@ -27,25 +28,27 @@ first. Finished items are ticked and stay in the list.
 
 ## 3. More than one method
 
-- [ ] Supplier rating: weighted points next to the cost-ratio method (SPI)
-- [ ] Award: lowest price, lowest landed cost, and best value with the score counted
-- [ ] Spend change split into price, volume and mix
+- [x] Supplier rating: weighted points next to the cost-ratio method (SPI)
+- [x] Award: lowest price, lowest landed cost, and best value with the score counted
+- [x] Spend change split into price, volume and mix
 - [ ] Purchase price variance against contract and against last year
 - [ ] Kraljic matrix: spend against supply risk
 - [ ] Split award between two suppliers, with capacity limits
 - [ ] Order size: yearly EOQ next to lot sizing for uneven demand
+- [ ] On time by line, by units and in full (OTIF), and when each is right
 - [ ] Early-payment discounts and what it costs to skip them
 
 ## 4. Checkable
 
-- [ ] Worked example that can be redone by hand, and a test that keeps it true
-- [ ] HOW_IT_WORKS in plain words
-- [ ] Sensitivity: how far an assumption must move before the recommendation changes
+- [x] Worked example that can be redone by hand, and a test that keeps it true
+- [x] HOW_IT_WORKS in plain words
+- [x] Sensitivity: how far an assumption must move before the recommendation changes
 - [ ] Benchmark of the name matcher on harder spellings, with the cost of each wrong link
-- [ ] Trend per supplier per quarter, with a warning when a grade falls
+- [x] Trend per supplier per quarter, with a warning when a grade falls
 
 ## 5. Everyday use
 
+- [ ] Keep hand-made name decisions when new data is loaded
 - [ ] Saved assumptions and score weights
 - [ ] Action list per supplier (what to raise at the next review)
 - [ ] Data checks before load (dates out of order, price far from the usual one)

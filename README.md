@@ -1,22 +1,46 @@
 # procurement-scorecards
 
-A Python and SQLite tool that reads purchase-order, receipt, invoice and quote
+A Python, SQLite and Flask tool that reads purchase-order, receipt, invoice and quote
 CSV files and answers four questions:
 
 1. **Supplier scorecards** - who delivers on time, in full, with good quality, at
    the contract price, with correct bills?
 2. **Quote comparison** - which quote is cheapest once freight, duty, currency,
    stock, rejects and payment terms are counted (total landed cost)?
-3. **Spend analysis** - where does the money go, by category, supplier, item and
-   month, and how much is bought outside existing contracts?
+3. **Spend analysis** - where does the money go, why did it change, and how much is
+   bought outside existing contracts?
 4. **Three-way match** - which invoices do not agree with the order and the delivery?
-
-It uses only the Python standard library (3.9 or newer).
 
 **All data is synthetic.** `procurement/generate.py` makes it from a random seed.
 The companies, prices and exchange rates are invented.
 
-## How to run it
+## Run the web app
+
+Python 3.9 or newer, in a virtual environment if you like:
+
+```
+pip install -r requirements.txt
+python -m procurement serve
+```
+
+Open http://127.0.0.1:8000 and load the synthetic sample, or your own CSV files (the
+Data page lists the columns). The app is for one person on one computer: it has no
+login and runs on Flask's development server.
+
+| Page | What it shows | What you can change |
+|---|---|---|
+| Overview | totals, spend per month and category | period |
+| Spend | totals with ABC class, concentration, off-contract spend, the lines behind each total, why spend changed | grouping, periods |
+| Suppliers | scores and grades, how each score was made, score per quarter, comparison with the cost ratio | period, weights, cost per mistake |
+| Quotes | landed cost per quote, the winner by three methods, why, and how firm it is | volume, cost assumptions, weight of price |
+| Invoices | three-way match problems and the order, receipts and bills behind each | tolerances |
+| Names | typed supplier names that need a person, with the closest suppliers | the link |
+
+Tables can be downloaded as CSV on the Spend, Suppliers, Quotes and Invoices pages.
+
+## Run it from the command line
+
+These commands use only the standard library:
 
 ```
 python -m procurement generate        # write synthetic CSV files to data/
@@ -25,31 +49,19 @@ python -m procurement report          # write report.md
 python -m procurement quotes RFQ001   # compare the quotes for one request
 ```
 
-Run the tests: `python -m unittest discover -s tests -t .`
+`load` will not overwrite an old database; delete `procurement.db` first. Rows with
+problems are skipped and printed with the file name, line number and reason. Add
+`--help` after any command for its options.
 
-Run the benchmark: `python benchmark.py` (under a minute here) or add `--quick`.
+Tests: `python -m unittest discover -s tests -t .`
 
-`load` makes a new database and will not overwrite an old one; delete
-`procurement.db` first. Rows with problems are skipped and printed with the file
-name, line number and reason. Add `--help` after any command for its options.
+Benchmark: `python benchmark.py` (about a minute here) or add `--quick`.
 
-## Example
+## Documents
 
-`python -m procurement quotes RFQ002` on the default synthetic data:
-
-| Supplier | Grade | List price | Order size | Landed/unit | Goods | Freight | Duty | Other | Landed/year |
-|---|---|---|---|---|---|---|---|---|---|
-| United Manufacturing Inc | B | $24.30 | 500 | $26.97 | $11,665 | $429 | $0 | $1,391 | $13,486 |
-| United Trading LLC | C | $24.26 | 500 | $27.36 | $11,644 | $350 | $291 | $1,393 | $13,678 |
-| Redwood Industrial Co | C | $22.95 | 500 | $28.58 | $11,016 | $1,481 | $275 | $1,519 | $14,291 |
-| Granite Supply Ltd | NR | $27.09 | 500 | $32.14 | $13,002 | $850 | $650 | $1,569 | $16,072 |
-| United Industrial Inc | D (blocked) | $20.55 | 500 | $25.28 | $9,862 | $1,031 | $247 | $1,499 | $12,638 |
-
-The cheapest quote is from a supplier graded D, so it is shown but not
-recommended. Of the others, Redwood has the lowest list price, but freight moves
-it to third place.
-
-## Architecture
+- [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) - every step in plain words
+- [docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) - a small case to redo by hand
+- [docs/ROADMAP.md](docs/ROADMAP.md) - what is done and what is missing
 
 ```mermaid
 flowchart LR
@@ -57,26 +69,16 @@ flowchart LR
     L --> D[(SQLite<br>schema.sql)]
     D <--> N[names.py<br>link typed names<br>to suppliers]
     D --> M[matching.py<br>three-way match]
-    D --> S[scorecard.py<br>score and grade]
-    M -->|billing errors| S
-    D --> P[spend.py<br>spend analysis]
-    S -->|reject rate, grade| Q[quotes.py<br>landed_cost.py]
-    D --> Q
-    M --> R[report.py]
-    S --> R
-    P --> R
-    Q --> R
+    M -->|billing errors| S[scorecard.py<br>cost_ratio.py<br>trend.py]
+    D --> S
+    D --> P[spend.py<br>spend_change.py]
+    D --> Q[quotes.py<br>landed_cost.py<br>award.py<br>sensitivity.py]
+    S -->|reject rate, grade| Q
+    M --> W[web/ and report.py]
+    S --> W
+    P --> W
+    Q --> W
 ```
-
-| Step | How it works |
-|---|---|
-| Load | Each column has a parser. Money becomes whole cents. SQLite checks ids and references. |
-| Link names | Clean the name (case, punctuation, "Inc", "Mfg"). If that is not equal to a master name, compare spelling with `difflib`. Link only if the best match is at least 0.90 similar and 0.03 ahead of the second; otherwise leave it for a person. |
-| Three-way match | Per PO line, compare order price, accepted quantity and invoices. Flags overpricing (over 1%), billing for more than was accepted, duplicates, and bills with no receipt. |
-| Scorecard | Five metrics in SQL. Each becomes 0-100 points on a straight line between a "zero" and a "full" value, then a weighted average. A is 85+, B 70+, C 55+, D below. Under 10 lines: not rated. |
-| Landed cost | Goods + freight + duty + ordering + stock holding + reject handling - value of paying later, per year. |
-| Order size | In each price tier the cost curve is U-shaped with its bottom at the economic order quantity, so only a few sizes need checking. |
-| Spend | SQL totals, ABC (80/95%) classes, HHI concentration, and off-contract spend against the cheapest live contract. |
 
 Scorecard weights and limits are in `RULES` (`scorecard.py`):
 
@@ -93,15 +95,16 @@ other weights are scaled up.
 
 ## Benchmark results
 
-Command: `python benchmark.py`. Measured with Python 3.9.6 on Darwin arm64.
+Command: `python benchmark.py`. Measured with Python 3.9.6 on Darwin arm64, on
+synthetic data.
 
 ### Speed
 
 | PO lines | Load CSV | Link names | 3-way match | Scorecards | Spend | All steps | Lines/s |
 |---|---|---|---|---|---|---|---|
-| 5,000 | 85 ms | 332 ms | 16 ms | 11 ms | 14 ms | 0.46 s | 10,886 |
-| 20,000 | 334 ms | 942 ms | 65 ms | 43 ms | 55 ms | 1.44 s | 13,894 |
-| 50,000 | 828 ms | 1,765 ms | 182 ms | 111 ms | 138 ms | 3.04 s | 16,460 |
+| 5,000 | 83 ms | 321 ms | 16 ms | 11 ms | 13 ms | 0.45 s | 11,235 |
+| 20,000 | 324 ms | 906 ms | 69 ms | 43 ms | 52 ms | 1.39 s | 14,345 |
+| 50,000 | 813 ms | 1,710 ms | 181 ms | 111 ms | 130 ms | 2.96 s | 16,900 |
 
 ### Accuracy (5 data sets of 10,000 PO lines)
 
@@ -117,10 +120,11 @@ Command: `python benchmark.py`. Measured with Python 3.9.6 on Darwin arm64.
 
 | Three-way match | Planted | Flagged | Correct | Precision | Recall |
 |---|---|---|---|---|---|
-| PRICE | 843 | 779 | 779 | 100.0% | 92.4% |
-| QUANTITY | 750 | 750 | 749 | 99.9% | 99.9% |
-| DUPLICATE | 746 | 746 | 745 | 99.9% | 99.9% |
-| NO_RECEIPT | 732 | 732 | 732 | 100.0% | 100.0% |
+| PRICE | 642 | 580 | 580 | 100.0% | 90.3% |
+| QUANTITY | 548 | 548 | 548 | 100.0% | 100.0% |
+| OVER_ORDER | 571 | 507 | 507 | 100.0% | 88.8% |
+| DUPLICATE | 599 | 599 | 599 | 100.0% | 100.0% |
+| NO_RECEIPT | 618 | 618 | 618 | 100.0% | 100.0% |
 
 ### Quotes
 
@@ -129,10 +133,19 @@ Command: `python benchmark.py`. Measured with Python 3.9.6 on Darwin arm64.
 | Quotes checked | 1000 |
 | Search finds the same cost as trying every order size | 1000 of 1000 |
 | Average order sizes tried per quote | 3.2 |
-| Search time against trying every size | 182x faster |
-| RFQs with a recommendation | 196 |
-| RFQs where the lowest list price is not the lowest landed cost | 65 (33.2%) |
-| Average extra landed cost of the lowest list price in those RFQs | 7.5% |
+| Search time against trying every size | 161x faster |
+| RFQs with a recommendation | 197 |
+| RFQs where the lowest list price is not the lowest landed cost | 62 (31.5%) |
+| Average extra landed cost of the lowest list price in those RFQs | 8.6% |
+
+### Methods
+
+| Measure | Result |
+|---|---|
+| Rank agreement of weighted points and cost ratio (lowest to highest seed) | 0.62 to 0.73 |
+| RFQs with an award | 197 |
+| Lowest price and lowest landed cost choose another quote | 62 (31.5%) |
+| Lowest landed cost and best value choose another quote | 70 (35.5%) |
 
 How to read this:
 
@@ -142,25 +155,29 @@ How to read this:
   show that the rules work as designed. They do not predict results on real data.
 - PRICE recall is below 100% because some planted overcharges are under the 1%
   tolerance and pass on purpose.
-- One planted QUANTITY error was flagged as DUPLICATE and one the other way
-  round. Both are split shipments with rejected units where the bills happen to
-  fit either explanation. The line is still caught, under the wrong label.
-- Of the 200 requests for quotation, 196 get a recommendation. In the other 4
+- OVER_ORDER recall is below 100% because a rejected or missing part of the delivery
+  can bring the accepted total back to the ordered quantity or below. All 64 lines
+  that were not flagged are of that kind.
+- Of the 200 requests for quotation, 197 get a recommendation. In the other 3
   every supplier that quoted is graded D.
 - The landed-cost share and percentage depend on the invented freight and duty
   ranges. They are not a claim about real sourcing.
 
 ## Limitations
 
-- Spend is ordered value from POs, in US dollars. Only quotes have currencies.
+- Spend is ordered value from POs, in US dollars. Only quotes have currencies, at one
+  fixed rate each.
 - Duty is charged on the goods price only. Safety stock, tooling costs and taxes
-  are not modelled. Landed cost uses floats and is an estimate, not a ledger.
+  are not modelled. Incoterms are not read: freight and duty are taken as quoted.
 - On time looks at the last delivery only: a line that arrived 90% on the day and
   10% a day later is late.
-- Scorecard weights, the 20% carrying rate and the other cost assumptions are
-  judgement calls. They are constants in the code, not taken from a company.
+- Credit notes, returns and orders for services (without a receipt) are not handled.
+- Scorecard weights, the cost per mistake, the 20% carrying rate and the other
+  assumptions are judgement calls, not taken from a company. The web app lets you
+  change them, but does not save them.
 - A typo in the legal suffix ("Summit Trading IInc") is not recognised as a
   suffix, so many of those names go to review.
 - Names with the same spelling after cleaning ("Acme Inc", "Acme LLC") are never
   linked automatically.
+- A new load replaces everything, including the names decided by hand.
 - The whole quantity goes to one supplier; splitting an award is not supported.
