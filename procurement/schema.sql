@@ -93,3 +93,14 @@ CREATE INDEX po_lines_by_typed_name ON po_lines (supplier_name);
 CREATE INDEX receipts_by_line ON receipts (po_line_id);
 CREATE INDEX invoices_by_line ON invoices (po_line_id);
 CREATE INDEX contracts_by_item ON contracts (item_id);
+
+-- What happened during the load, so it can still be read afterwards.
+CREATE TABLE load_source (
+    description  TEXT NOT NULL
+);
+
+CREATE TABLE rejected_rows (
+    file    TEXT NOT NULL,
+    line    INTEGER NOT NULL,
+    reason  TEXT NOT NULL
+);

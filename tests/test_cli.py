@@ -32,6 +32,7 @@ class CommandLineTests(unittest.TestCase):
         self.prepare()
         self.assertEqual(run("report", "--db", self.db, "--out", self.out)[0], 0)
         text = self.out.read_text(encoding="utf-8")
+        self.assertIn("Data: synthetic data made by procurement/generate.py (600 PO lines", text)
         for heading in ("### By category", "### Off-contract spend", "## Supplier scorecards",
                         "## Three-way match problems", "## Supplier names to review"):
             self.assertIn(heading, text)
@@ -41,6 +42,7 @@ class CommandLineTests(unittest.TestCase):
         code, text, _ = run("quotes", "RFQ001", "--db", self.db)
         self.assertEqual(code, 0)
         self.assertEqual(text.count("## RFQ"), 1)
+        self.assertIn("synthetic", text)
         self.assertIn("ecommended", text)
 
     def test_rejected_rows_are_printed(self):

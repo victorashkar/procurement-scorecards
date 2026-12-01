@@ -5,32 +5,24 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from procurement import db, generate, loader, matching, names, quotes, report, scorecard
+from procurement import db, generate, matching, names, quotes, report, scorecard, workspace
 
 
 def cmd_generate(args):
-    tables = generate.Generator(args.lines, args.suppliers, args.seed).build()
-    generate.write_csvs(tables, args.out)
+    generate.write_sample(args.out, args.lines, args.suppliers, args.seed)
     print(f"Wrote synthetic data for {args.lines} PO lines to {args.out}")
 
 
 def cmd_load(args):
-    conn = db.create(args.db)
-    try:
-        counts, rejected = loader.load_folder(conn, args.data)
-        matches = names.link_po_lines(conn)
-    except Exception:
-        # Do not leave a half-filled database behind.
-        conn.close()
-        Path(args.db).unlink()
-        raise
-    for table, count in counts.items():
+    if Path(args.db).exists():
+        raise FileExistsError(f"{args.db} already exists, delete it first")
+    loaded = workspace.build(args.db, args.data)
+    for table, count in loaded.counts.items():
         print(f"{table}: {count} rows")
-    for bad in rejected:
+    for bad in loaded.rejected:
         print(f"REJECTED {bad.file} line {bad.line}: {bad.reason}")
-    unlinked = sum(match.supplier_id is None for match in matches.values())
-    print(f"{len(matches)} supplier spellings, {unlinked} need review")
-    conn.close()
+    unlinked = sum(match.supplier_id is None for match in loaded.matches.values())
+    print(f"{len(loaded.matches)} supplier spellings, {unlinked} need review")
 
 
 def cmd_report(args):
@@ -41,6 +33,7 @@ def cmd_report(args):
     unlinked = {row[0]: matcher.match(row[0]) for row in conn.execute(
         "SELECT DISTINCT supplier_name FROM po_lines WHERE supplier_id IS NULL")}
     sections = [f"# Procurement report, {args.start} to {args.end}",
+                f"Data: {workspace.source(conn)}",
                 report.spending(conn, args.start, args.end), report.scorecards(cards),
                 report.invoice_problems(problems), report.name_review(unlinked)]
     Path(args.out).write_text("\n\n".join(sections) + "\n", encoding="utf-8")
@@ -52,6 +45,7 @@ def cmd_quotes(args):
     conn = db.connect(args.db)
     cards = scorecard.build(conn, args.start, args.end)
     rfqs = args.rfq or [row[0] for row in conn.execute("SELECT rfq_id FROM rfqs ORDER BY 1")]
+    print(f"Data: {workspace.source(conn)}\n")
     for rfq_id in rfqs:
         offers = quotes.compare(conn, rfq_id, cards)
         print(report.quote_comparison(conn, rfq_id, offers) + "\n")

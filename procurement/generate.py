@@ -10,6 +10,8 @@ import random
 from datetime import date, timedelta
 from pathlib import Path
 
+from procurement.workspace import SOURCE_NOTE
+
 START = date(2024, 1, 1)
 DAYS = 730
 
@@ -346,3 +348,11 @@ def write_csvs(tables, folder):
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
+
+
+def write_sample(folder, po_lines, suppliers, seed):
+    """Generate a data set and say in its folder that it is made up."""
+    write_csvs(Generator(po_lines, suppliers, seed).build(), folder)
+    (Path(folder) / SOURCE_NOTE).write_text(
+        f"synthetic data made by procurement/generate.py ({po_lines} PO lines, "
+        f"{suppliers} suppliers, seed {seed}). No real company.\n", encoding="utf-8")
