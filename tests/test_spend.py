@@ -47,10 +47,22 @@ class SpendTests(unittest.TestCase):
 
 
 class AbcTests(unittest.TestCase):
+    def classes(self, *cents):
+        groups = [spend.Group(str(i), value, 1, 0) for i, value in enumerate(cents)]
+        return "".join(spend.abc_classes(groups).values())
+
     def test_group_that_crosses_80_percent_is_still_a(self):
-        groups = [spend.Group(n, 0, 0, s) for n, s in
-                  (("w", 0.7), ("x", 0.15), ("y", 0.1), ("z", 0.05))]
-        self.assertEqual(spend.abc_classes(groups), {"w": "A", "x": "A", "y": "B", "z": "C"})
+        self.assertEqual(self.classes(70, 15, 10, 5), "AABC")
+
+    def test_group_that_starts_exactly_at_80_percent_is_b(self):
+        # As floats 0.7 + 0.1 is 0.7999..., which used to make the third group an A.
+        self.assertEqual(self.classes(70, 10, 10, 10), "AABB")
+
+    def test_group_that_starts_exactly_at_95_percent_is_c(self):
+        self.assertEqual(self.classes(80, 15, 5), "ABC")
+
+    def test_nothing_spent(self):
+        self.assertEqual(self.classes(), "")
 
 
 class ConcentrationTests(unittest.TestCase):

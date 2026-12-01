@@ -48,12 +48,16 @@ def abc_classes(groups):
     """Pareto split: A = first 80% of spend, B = next 15%, C = the tail.
 
     groups must be sorted biggest first. A group is classed by where it starts,
-    so the one that crosses the 80% line is still an A.
+    so the one that crosses the 80% line is still an A. Whole cents keep a group
+    that starts exactly on a line from landing on the wrong side of it.
     """
-    classes, running = {}, 0.0
+    everything = sum(group.spend_cents for group in groups)
+    classes, before = {}, 0
     for group in groups:
-        classes[group.name] = "A" if running < 0.80 else "B" if running < 0.95 else "C"
-        running += group.share
+        share_before = before * 100
+        classes[group.name] = ("A" if share_before < 80 * everything else
+                               "B" if share_before < 95 * everything else "C")
+        before += group.spend_cents
     return classes
 
 
