@@ -1,0 +1,78 @@
+"""Three-way match: does the invoice agree with the order and the delivery?
+
+For each PO line we compare
+    purchase order  - what we agreed to pay
+    receipts        - what arrived and was accepted
+    invoices        - what the supplier asks us to pay
+and list every disagreement before the money leaves.
+"""
+
+import re
+from collections import defaultdict, namedtuple
+
+# po_line_id, kind of problem, and the cents at risk
+Problem = namedtuple("Problem", "po_line_id kind cents invoice_id")
+
+PRICE = "PRICE"            # billed above the PO price
+QUANTITY = "QUANTITY"      # billed for more than was accepted
+DUPLICATE = "DUPLICATE"    # the same bill sent twice
+NO_RECEIPT = "NO_RECEIPT"  # billed, nothing received
+
+
+def match_all(conn, price_tolerance=0.01, qty_tolerance=0.0):
+    """Check every invoiced PO line. Returns a list of Problems."""
+    accepted = dict(conn.execute(
+        "SELECT po_line_id, sum(quantity - rejected) FROM receipts GROUP BY po_line_id"))
+    invoices = defaultdict(list)
+    for row in conn.execute("SELECT * FROM invoices ORDER BY invoice_date, invoice_id"):
+        invoices[row["po_line_id"]].append(row)
+    problems = []
+    for po in conn.execute("SELECT po_line_id, unit_price_cents FROM po_lines"):
+        line = po["po_line_id"]
+        if line in invoices:
+            problems += match_line(line, po["unit_price_cents"], accepted.get(line),
+                                   invoices[line], price_tolerance, qty_tolerance)
+    return problems
+
+
+def match_line(line, po_cents, accepted, invoices, price_tolerance, qty_tolerance):
+    """Check one PO line. accepted is None when nothing was received at all."""
+    if accepted is None:
+        return [Problem(line, NO_RECEIPT, value(inv), inv["invoice_id"]) for inv in invoices]
+
+    problems = []
+    unique = []
+    for invoice in invoices:
+        if any(is_repeat(invoice, earlier) for earlier in unique):
+            problems.append(Problem(line, DUPLICATE, value(invoice), invoice["invoice_id"]))
+        else:
+            unique.append(invoice)
+
+    for invoice in unique:
+        over = invoice["unit_price_cents"] - po_cents
+        if over > po_cents * price_tolerance:
+            problems.append(
+                Problem(line, PRICE, over * invoice["quantity"], invoice["invoice_id"]))
+
+    # Duplicates are left out here so one mistake is not reported twice.
+    extra = sum(invoice["quantity"] for invoice in unique) - accepted
+    if extra > accepted * qty_tolerance:
+        problems.append(Problem(line, QUANTITY, extra * po_cents, unique[-1]["invoice_id"]))
+    return problems
+
+
+def is_repeat(invoice, earlier):
+    """Same invoice number apart from punctuation, or same quantity and price."""
+    if plain(invoice["invoice_number"]) == plain(earlier["invoice_number"]):
+        return True
+    return (invoice["quantity"] == earlier["quantity"]
+            and invoice["unit_price_cents"] == earlier["unit_price_cents"])
+
+
+def plain(number):
+    """'INV-0042' and 'inv 0042' are the same number."""
+    return re.sub(r"[^a-z0-9]", "", number.lower())
+
+
+def value(invoice):
+    return invoice["quantity"] * invoice["unit_price_cents"]
