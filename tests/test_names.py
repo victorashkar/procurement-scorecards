@@ -57,6 +57,13 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(linked, {"L1": "S1", "L2": None})
         self.assertEqual(matches["Who Knows"].method, "review")
 
+    def test_update_uses_an_index_instead_of_scanning_every_line(self):
+        conn = empty_db()
+        self.addCleanup(conn.close)
+        plan = conn.execute("EXPLAIN QUERY PLAN UPDATE po_lines SET supplier_id = 'S1' "
+                            "WHERE supplier_name = 'x'").fetchall()
+        self.assertIn("po_lines_by_typed_name", plan[0]["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

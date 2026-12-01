@@ -89,6 +89,7 @@ CREATE TABLE fx_rates (
 );
 
 CREATE INDEX po_lines_by_supplier ON po_lines (supplier_id);
+CREATE INDEX po_lines_by_typed_name ON po_lines (supplier_name);
 CREATE INDEX receipts_by_line ON receipts (po_line_id);
 CREATE INDEX invoices_by_line ON invoices (po_line_id);
 CREATE INDEX contracts_by_item ON contracts (item_id);
