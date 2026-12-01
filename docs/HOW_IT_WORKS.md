@@ -1,0 +1,99 @@
+# How it works
+
+In plain words, in the order the data flows. All data in this repository is synthetic:
+`procurement/generate.py` makes it from a random seed, and `docs/example/` was written
+by hand. [WORKED_EXAMPLE.md](WORKED_EXAMPLE.md) redoes the main results by hand.
+
+## 1. Load (`parsing.py`, `loader.py`, `workspace.py`)
+
+Each CSV file becomes one table. Every column has a function that checks and converts
+its text: money becomes whole cents, dates become year-month-day. A row with a problem
+is left out and listed with file, line and reason; it is never repaired by guessing.
+The new database is built next to the old one and replaces it only when the whole load
+worked.
+
+## 2. Link supplier names (`names.py`)
+
+Buyers type "ACME MFG" and "Acme Manufacturing, Inc.". Both are cleaned (case,
+punctuation, legal ending, common abbreviations). If the cleaned name equals exactly one
+master name, it is linked. Otherwise the spelling is compared, and the name is linked
+only if the closest supplier is at least 0.90 similar and 0.03 ahead of the second.
+Anything else waits on the Names page for a person. A wrong link is worse than an open
+one, because nobody looks at it again.
+
+## 3. Three-way match (`matching.py`)
+
+For each order line: what did we order, what did we accept, what are we billed?
+
+| Problem | Rule | Money at risk |
+|---|---|---|
+| PRICE | billed price above the order price by more than the tolerance | difference x billed units |
+| QUANTITY | more billed than accepted | extra units x order price |
+| OVER_ORDER | more accepted and billed than ordered | units above the order x order price |
+| DUPLICATE | same invoice number apart from punctuation, or an equal bill that goes beyond what was accepted | the whole bill |
+| NO_RECEIPT | billed, nothing received | the whole bill |
+
+Two equal bills are normal when an order came in two equal shipments. That is why a
+look-alike bill is a duplicate only when the total is more than was accepted.
+
+## 4. Rate suppliers
+
+**Weighted points** (`scorecard.py`). Five measures over the lines promised in the
+period: on time (a line not delivered is late), quality, fill, price against the
+contract, clean bills. Each is turned into 0 to 100 points on a straight line between a
+"zero" and a "full" value, then averaged with weights. A measure that does not exist is
+left out and the other weights are scaled up. A is 85 or more, B 70, C 55, D below.
+Fewer than 10 lines: not rated (NR).
+
+**Cost ratio** (`cost_ratio.py`). SPI = (purchases + cost of mistakes) / purchases. A
+late line costs $150, a wrong invoice $60, a rejected unit half its price. These are
+inputs on the page.
+
+| | Weighted points | Cost ratio |
+|---|---|---|
+| Needs | targets and weights | a cost per mistake |
+| Right for | regular reviews, the same standard for all | asking if a cheaper supplier is really cheaper |
+| Weak point | weights are an opinion | a late small order counts as much as a late big one, so small-order suppliers look bad |
+
+`trend.py` scores each calendar quarter and warns when the latest one with a score is 10
+or more points below the one before.
+
+## 5. Compare quotes
+
+**Landed cost** (`landed_cost.py`), per year: goods + freight + duty + ordering +
+holding stock + handling rejects - value of paying later. Half an order is in stock on
+average, and lead time means more is always under way. The order size is searched in
+each price tier around the economic order quantity (EOQ), where ordering and holding
+cost balance.
+
+**Award** (`award.py`), three ways:
+
+| Method | Chooses | Right for |
+|---|---|---|
+| Lowest price | lowest list price in US dollars | one-off standard items, delivery included |
+| Lowest landed cost | lowest yearly total | repeat purchases with different freight, duty or lead time |
+| Best value | highest mix of price points and supplier score | items where a late or bad delivery costs more than its handling |
+
+A supplier graded D is shown but never chosen. One without a grade gets the score 70.
+
+**Firmness** (`sensitivity.py`). The price cut a losing supplier would need, found by
+halving the interval 40 times, and how far each assumption can move alone before another
+quote wins.
+
+## 6. Analyse spend
+
+`spend.py`: totals by category, supplier, item and month. ABC classes: the first 80% of
+spend, the next 15%, the rest. HHI adds up squared percentage shares. Off-contract spend
+is an item bought elsewhere while a contract for it was live.
+
+`spend_change.py` splits the change between two periods for each item into volume (more
+units at the old average price), price (the same supplier charges more or less) and mix
+(units moved between suppliers). The parts add up to the change exactly.
+
+## 7. Show it (`report.py`, `web/`)
+
+The command line prints Markdown. The web app has one module per area in
+`procurement/web/`; each reads its inputs (`inputs.py`), calls the functions above and
+fills a template. Charts (`charts.py`) are SVG made on the server, so there is no
+JavaScript. CSV downloads (`export.py`) put an apostrophe before text that a spreadsheet
+would run as a formula.
