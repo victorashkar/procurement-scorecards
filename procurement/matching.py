@@ -43,7 +43,9 @@ def match_line(line, po_cents, accepted, invoices, price_tolerance, qty_toleranc
     problems = []
     unique = []
     for invoice in invoices:
-        if any(is_repeat(invoice, earlier) for earlier in unique):
+        billed = sum(earlier["quantity"] for earlier in unique)
+        over_billed = billed + invoice["quantity"] > accepted
+        if any(is_repeat(invoice, earlier, over_billed) for earlier in unique):
             problems.append(Problem(line, DUPLICATE, value(invoice), invoice["invoice_id"]))
         else:
             unique.append(invoice)
@@ -61,11 +63,16 @@ def match_line(line, po_cents, accepted, invoices, price_tolerance, qty_toleranc
     return problems
 
 
-def is_repeat(invoice, earlier):
-    """Same invoice number apart from punctuation, or same quantity and price."""
+def is_repeat(invoice, earlier, over_billed):
+    """Same invoice number apart from punctuation, or a look-alike bill.
+
+    Two equal bills are normal when an order arrives in two equal shipments,
+    so a look-alike only counts if it bills for more than was accepted.
+    """
     if plain(invoice["invoice_number"]) == plain(earlier["invoice_number"]):
         return True
-    return (invoice["quantity"] == earlier["quantity"]
+    return (over_billed
+            and invoice["quantity"] == earlier["quantity"]
             and invoice["unit_price_cents"] == earlier["unit_price_cents"])
 
 

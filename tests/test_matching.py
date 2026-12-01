@@ -59,6 +59,19 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L1", number="A2")
         self.assertEqual(self.found(), [("DUPLICATE", 100000)])
 
+    def test_two_equal_shipments_are_not_a_duplicate(self):
+        for number in ("A1", "A2"):
+            add_receipt(self.conn, "L1", quantity=50)
+            add_invoice(self.conn, "L1", quantity=50, number=number)
+        self.assertEqual(self.found(), [])
+
+    def test_third_equal_bill_for_two_shipments_is_a_duplicate(self):
+        for number in ("A1", "A2"):
+            add_receipt(self.conn, "L1", quantity=50)
+            add_invoice(self.conn, "L1", quantity=50, number=number)
+        add_invoice(self.conn, "L1", quantity=50, number="A3", dated="2025-02-20")
+        self.assertEqual(self.found(), [("DUPLICATE", 50000)])
+
     def test_one_line_can_have_two_problems(self):
         add_receipt(self.conn, "L1", quantity=90)
         add_invoice(self.conn, "L1", quantity=100, price=1100)
