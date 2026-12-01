@@ -44,7 +44,7 @@
   <tbody>
   {% for line in lines %}
     <tr>
-      <td>{{ line.po_line_id }}</td><td>{{ line.item }}</td><td>{{ line.promised_date }}</td>
+      <td><a href="{{ url_for('invoices.line', po_line_id=line.po_line_id) }}">{{ line.po_line_id }}</a></td><td>{{ line.item }}</td><td>{{ line.promised_date }}</td>
       <td>{% if not line.last_date %}<span class="bad">none</span>{% elif line.last_date > line.promised_date %}<span class="bad">{{ line.last_date }} late</span>{% else %}{{ line.last_date }}{% endif %}</td>
       <td class="number">{{ line.ordered }}</td><td class="number">{{ line.received }}</td>
       <td class="number">{{ line.rejected }}</td><td class="number">{{ line.price_cents | money }}</td>

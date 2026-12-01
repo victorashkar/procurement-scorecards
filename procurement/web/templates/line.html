@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}PO line {{ facts.po.po_line_id }}{% endblock %}
+{% block content %}
+<h1>PO line {{ facts.po.po_line_id }}</h1>
+{% if sentences %}
+<ul class="error">{% for sentence in sentences %}<li>{{ sentence }}</li>{% endfor %}</ul>
+{% elif facts.invoices %}
+<p class="notice">The bills agree with the order and the deliveries.</p>
+{% else %}
+<p class="notice">Not billed yet.</p>
+{% endif %}
+<p class="hint">Price tolerance {{ settings.price_tolerance | percent }}, quantity tolerance {{ settings.qty_tolerance | percent }}.</p>
+
+<h2>Order {{ facts.po.po_number }}</h2>
+<table>
+  <thead><tr><th>Supplier</th><th>Item</th><th>Ordered</th><th>Promised</th><th class="number">Quantity</th><th class="number">Unit price</th></tr></thead>
+  <tbody><tr>
+    <td>{{ facts.po.name or facts.po.supplier_name ~ " (not linked)" }}</td><td>{{ facts.po.description }}</td><td>{{ facts.po.order_date }}</td>
+    <td>{{ facts.po.promised_date }}</td><td class="number">{{ facts.po.quantity }}</td>
+    <td class="number">{{ facts.po.unit_price_cents | money }}</td>
+  </tr></tbody>
+</table>
+
+<h2>Receipts</h2>
+<table>
+  <thead><tr><th>Receipt</th><th>Date</th><th class="number">Received</th><th class="number">Rejected</th><th class="number">Accepted</th></tr></thead>
+  <tbody>
+  {% for receipt in facts.receipts %}
+    <tr><td>{{ receipt.receipt_id }}</td><td>{{ receipt.receipt_date }}</td><td class="number">{{ receipt.quantity }}</td>
+      <td class="number">{{ receipt.rejected }}</td><td class="number">{{ receipt.quantity - receipt.rejected }}</td></tr>
+  {% else %}
+    <tr><td colspan="5">Nothing received.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Invoices</h2>
+<table>
+  <thead><tr><th>Invoice</th><th>Number</th><th>Date</th><th class="number">Quantity</th><th class="number">Unit price</th><th class="number">Amount</th></tr></thead>
+  <tbody>
+  {% for invoice in facts.invoices %}
+    <tr><td>{{ invoice.invoice_id }}</td><td>{{ invoice.invoice_number }}</td><td>{{ invoice.invoice_date }}</td>
+      <td class="number">{{ invoice.quantity }}</td><td class="number">{{ invoice.unit_price_cents | money }}</td>
+      <td class="number">{{ (invoice.quantity * invoice.unit_price_cents) | money }}</td></tr>
+  {% else %}
+    <tr><td colspan="6">Not billed.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

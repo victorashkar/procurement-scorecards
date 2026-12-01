@@ -1,0 +1,57 @@
+import csv
+import io
+import unittest
+
+from procurement import db, matching
+from tests.web import SampleTestCase
+
+
+class InvoicePageTests(SampleTestCase):
+    def setUp(self):
+        super().setUp()
+        conn = db.connect(self.db)
+        self.addCleanup(conn.close)
+        self.problems = matching.match_all(conn)
+
+    def exported(self, query=""):
+        response = self.client.get("/invoices/problems.csv" + query)
+        return list(csv.DictReader(io.StringIO(response.text)))
+
+    def test_export_holds_every_problem(self):
+        rows = self.exported()
+        self.assertEqual(len(rows), len(self.problems))
+        self.assertAlmostEqual(sum(float(row["at_risk_usd"]) for row in rows),
+                               sum(p.cents for p in self.problems) / 100, places=2)
+
+    def test_one_kind_can_be_chosen(self):
+        for kind in matching.KINDS:
+            rows = self.exported(f"?kind={kind}")
+            self.assertEqual(len(rows), sum(p.kind == kind for p in self.problems))
+            self.page(f"/invoices/?kind={kind}")
+
+    def test_wider_tolerance_lets_more_pass(self):
+        count = len(self.exported("?kind=PRICE"))
+        fewer = len(self.exported("?kind=PRICE&price_tolerance=4%25"))
+        self.assertTrue(0 < fewer < count)
+        self.assertEqual(self.exported("?kind=PRICE&price_tolerance=100%25"), [])
+
+    def test_line_page_explains_its_problem(self):
+        for kind in ("PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"):
+            problem = next(p for p in self.problems if p.kind == kind)
+            text = self.page(f"/invoices/{problem.po_line_id}")
+            self.assertIn('<ul class="error">', text)
+            self.assertIn(problem.invoice_id, text)
+
+    def test_line_without_problem(self):
+        bad = {p.po_line_id for p in self.problems}
+        fine = next(f"L{n:06d}" for n in range(1, 1200) if f"L{n:06d}" not in bad)
+        self.assertNotIn('class="error"', self.page(f"/invoices/{fine}"))
+
+    def test_wrong_input(self):
+        self.page("/invoices/?kind=ODD", status=400)
+        self.page("/invoices/?price_tolerance=2", status=400)
+        self.page("/invoices/L999999", status=404)
+
+
+if __name__ == "__main__":
+    unittest.main()

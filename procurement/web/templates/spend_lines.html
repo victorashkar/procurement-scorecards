@@ -10,7 +10,7 @@
     <th class="number">Unit price</th><th class="number">Spend</th></tr></thead>
   <tbody>
   {% for line in lines[:500] %}
-    <tr><td>{{ line.po_line_id }}</td><td>{{ line.order_date }}</td><td>{{ line.supplier }}</td><td>{{ line.item }}</td>
+    <tr><td><a href="{{ url_for('invoices.line', po_line_id=line.po_line_id) }}">{{ line.po_line_id }}</a></td><td>{{ line.order_date }}</td><td>{{ line.supplier }}</td><td>{{ line.item }}</td>
       <td class="number">{{ line.quantity }}</td><td class="number">{{ line.price_cents | money }}</td>
       <td class="number">{{ line.spend_cents | money }}</td></tr>
   {% else %}

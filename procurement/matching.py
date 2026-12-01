@@ -15,12 +15,18 @@ from procurement.parsing import format_money
 # po_line_id, kind of problem, and the cents at risk
 Problem = namedtuple("Problem", "po_line_id kind cents invoice_id")
 
-PRICE = "PRICE"            # billed above the PO price
-QUANTITY = "QUANTITY"      # billed for more than was accepted
-OVER_ORDER = "OVER_ORDER"  # accepted and billed for more than was ordered
-DUPLICATE = "DUPLICATE"    # the same bill sent twice
-NO_RECEIPT = "NO_RECEIPT"  # billed, nothing received
-
+PRICE = "PRICE"
+QUANTITY = "QUANTITY"
+OVER_ORDER = "OVER_ORDER"
+DUPLICATE = "DUPLICATE"
+NO_RECEIPT = "NO_RECEIPT"
+KINDS = {
+    PRICE: "billed above the order price",
+    QUANTITY: "billed for more than was accepted",
+    OVER_ORDER: "accepted and billed for more than was ordered",
+    DUPLICATE: "the same bill sent twice",
+    NO_RECEIPT: "billed, nothing received",
+}
 
 # Shares of the PO price and of the accepted or ordered quantity.
 PRICE_TOLERANCE = 0.01
@@ -46,7 +52,8 @@ def match_all(conn, price_tolerance=PRICE_TOLERANCE, qty_tolerance=QTY_TOLERANCE
 LineFacts = namedtuple("LineFacts", "po receipts invoices problems")
 
 
-def line_facts(conn, po_line_id, price_tolerance=PRICE_TOLERANCE, qty_tolerance=QTY_TOLERANCE):
+def line_facts(conn, po_line_id, price_tolerance=PRICE_TOLERANCE,
+               qty_tolerance=QTY_TOLERANCE):
     """Order, receipts, invoices and problems of one PO line, or None."""
     po = conn.execute(
         "SELECT p.*, i.description, s.name FROM po_lines p JOIN items i USING (item_id) "
@@ -58,7 +65,8 @@ def line_facts(conn, po_line_id, price_tolerance=PRICE_TOLERANCE, qty_tolerance=
     invoices = conn.execute("SELECT * FROM invoices WHERE po_line_id = ? "
                             "ORDER BY invoice_date, invoice_id", (po_line_id,)).fetchall()
     accepted = sum(r["quantity"] - r["rejected"] for r in receipts) if receipts else None
-    problems = match_line(po, accepted, invoices, price_tolerance, qty_tolerance) if invoices else []
+    problems = (match_line(po, accepted, invoices, price_tolerance, qty_tolerance)
+                if invoices else [])
     return LineFacts(po, receipts, invoices, problems)
 
 

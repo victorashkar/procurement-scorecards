@@ -33,7 +33,7 @@ class SupplierPageTests(SampleTestCase):
                             text)
         self.assertGreaterEqual(len(earned), 4)
         self.assertAlmostEqual(sum(map(float, earned)), float(rated["score"]), delta=0.3)
-        self.assertEqual(text.count("<tr>\n      <td>L"), int(rated["lines"]))
+        self.assertEqual(text.count('href="/invoices/L'), int(rated["lines"]))
 
     def test_supplier_below_the_minimum_is_not_rated(self):
         supplier_id = self.exported()[0]["supplier_id"]

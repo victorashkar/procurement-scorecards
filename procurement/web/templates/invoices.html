@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<h1>Three-way match</h1>
+<form class="filters">
+  <label>Problem
+    <select name="kind">
+      <option value="{{ all_kinds }}">all</option>
+      {% for name, text in kinds.items() %}
+      <option value="{{ name }}" {{ "selected" if name == kind }}>{{ text }} ({{ counts[name] }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Price tolerance <input name="price_tolerance" value="{{ settings.price_tolerance }}"></label>
+  <label>Quantity tolerance <input name="qty_tolerance" value="{{ settings.qty_tolerance }}"></label>
+  <button>Show</button>
+  <a href="{{ url_for('invoices.export', kind=kind, **settings) }}">Download CSV</a>
+</form>
+<p class="hint">A bill is compared with the order and with what was received and accepted. A tolerance of 0.01 (or 1%)
+  lets a price up to 1% above the order pass.</p>
+<h2>Money at risk</h2>
+{{ chart }}
+<h2>Problems</h2>
+<table>
+  <thead><tr><th>PO line</th><th>Supplier</th><th>Problem</th><th class="number">At risk</th></tr></thead>
+  <tbody>
+  {% for problem in rows %}
+    <tr>
+      <td><a href="{{ url_for('invoices.line', po_line_id=problem.po_line_id, **settings) }}">{{ problem.po_line_id }}</a></td>
+      <td>{{ supplier_of[problem.po_line_id] }}</td><td>{{ kinds[problem.kind] }}</td>
+      <td class="number">{{ problem.cents | money }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">No problems with these tolerances.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if shown | length > rows | length %}<p class="hint">The page shows the {{ rows | length }} biggest; the CSV has all {{ shown | length }}.</p>{% endif %}
+{% endblock %}
