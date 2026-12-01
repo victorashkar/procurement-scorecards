@@ -42,3 +42,73 @@ def by(conn, dimension, start, end):
     everything = sum(row["spend"] for row in rows)
     return [Group(row["name"], row["spend"], row["lines"],
                   row["spend"] / everything if everything else 0.0) for row in rows]
+
+
+def abc_classes(groups):
+    """Pareto split: A = first 80% of spend, B = next 15%, C = the tail.
+
+    groups must be sorted biggest first. A group is classed by where it starts,
+    so the one that crosses the 80% line is still an A.
+    """
+    classes, running = {}, 0.0
+    for group in groups:
+        classes[group.name] = "A" if running < 0.80 else "B" if running < 0.95 else "C"
+        running += group.share
+    return classes
+
+
+Concentration = namedtuple("Concentration", "category suppliers top_supplier top_share hhi")
+
+
+def concentration(conn, start, end):
+    """How dependent each category is on few suppliers.
+
+    HHI (Herfindahl-Hirschman Index) adds up the squared percentage shares:
+    10,000 means a single supplier, near 0 means many small ones. Unlinked POs
+    are left out because we do not know whose they are.
+    """
+    rows = conn.execute("""
+        SELECT category, name, spend, sum(spend) OVER (PARTITION BY category) AS whole
+        FROM (SELECT i.category, s.name, sum(p.quantity * p.unit_price_cents) AS spend
+              FROM po_lines p JOIN items i USING (item_id) JOIN suppliers s USING (supplier_id)
+              WHERE p.order_date BETWEEN ? AND ?
+              GROUP BY i.category, s.supplier_id)
+        ORDER BY category, spend DESC, name""", (start, end))
+    per_category = {}
+    for row in rows:
+        share = row["spend"] / row["whole"] if row["whole"] else 0.0
+        per_category.setdefault(row["category"], []).append((row["name"], share))
+    result = [
+        Concentration(category, len(shares), shares[0][0], shares[0][1],
+                      round(sum((share * 100) ** 2 for _, share in shares)))
+        for category, shares in per_category.items()]
+    return sorted(result, key=lambda c: -c.hhi)
+
+
+Leak = namedtuple("Leak", "category lines spend_cents extra_cents")
+
+# A line leaks when the item had a live contract but was bought from another
+# supplier. The cheapest live contract is the fair comparison.
+OFF_CONTRACT_SQL = """
+WITH priced AS (
+    SELECT p.po_line_id, i.category, p.quantity, p.unit_price_cents,
+           min(c.unit_price_cents) AS contract_cents,
+           max(c.supplier_id = p.supplier_id) AS on_contract
+    FROM po_lines p
+    JOIN items i USING (item_id)
+    JOIN contracts c ON c.item_id = p.item_id
+                    AND p.order_date BETWEEN c.start_date AND c.end_date
+    WHERE p.supplier_id IS NOT NULL AND p.order_date BETWEEN ? AND ?
+    GROUP BY p.po_line_id
+)
+SELECT category, count(*) AS lines, sum(quantity * unit_price_cents) AS spend,
+       sum(quantity * (unit_price_cents - contract_cents)) AS extra
+FROM priced WHERE NOT on_contract
+GROUP BY category ORDER BY extra DESC, category
+"""
+
+
+def off_contract(conn, start, end):
+    """Off-contract ("maverick") spend per category. extra_cents is what it cost
+    above the contract price; it is negative when the other supplier was cheaper."""
+    return [Leak(*row) for row in conn.execute(OFF_CONTRACT_SQL, (start, end))]
