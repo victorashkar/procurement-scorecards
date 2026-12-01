@@ -1,3 +1,6 @@
+-- Raise this number with every change of the tables; db.py refuses other versions.
+PRAGMA user_version = 2;
+
 -- Money columns end in _cents and hold whole cents. Dates are ISO text.
 
 CREATE TABLE suppliers (

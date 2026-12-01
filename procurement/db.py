@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 SCHEMA = Path(__file__).with_name("schema.sql")
+VERSION = 2
 
 
 def create(path=":memory:"):
@@ -22,7 +23,19 @@ def connect(path, must_exist=True):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    if must_exist:
+        check_version(conn, path)
     return conn
+
+
+def check_version(conn, path):
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    except sqlite3.DatabaseError:
+        version = None
+    if version != VERSION:
+        conn.close()
+        raise ValueError(f"{path} was not made by this version, load the CSV files again")
 
 
 def period(conn):

@@ -52,7 +52,10 @@ def refuse_other_sites():
 
 def open_database():
     path = current_app.config["DB_PATH"]
-    g.conn = db.connect(path) if path.exists() else None
+    try:
+        g.conn = db.connect(path) if path.exists() else None
+    except ValueError:  # made by another version: a new load replaces it
+        g.conn = None
     has_orders = g.conn is not None and db.period(g.conn) is not None
     if not has_orders and request.endpoint and request.endpoint not in OPEN_PAGES:
         return redirect(url_for("data.show"))

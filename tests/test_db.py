@@ -1,7 +1,31 @@
+import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 from procurement import db
 from tests.helpers import add_invoice, add_po, add_receipt, empty_db
+
+
+class VersionTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "x.db"
+
+    def test_own_database_opens(self):
+        db.create(self.path).close()
+        db.connect(self.path).close()
+
+    def test_other_version_and_other_file_are_refused(self):
+        old = sqlite3.connect(self.path)
+        old.execute("PRAGMA user_version = 1")
+        old.close()
+        with self.assertRaisesRegex(ValueError, "not made by this version"):
+            db.connect(self.path)
+        self.path.write_text("this is not a database at all, only some text")
+        with self.assertRaisesRegex(ValueError, "not made by this version"):
+            db.connect(self.path)
 
 
 class PeriodTests(unittest.TestCase):

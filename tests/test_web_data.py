@@ -48,6 +48,12 @@ class EmptyTests(WebTestCase):
         self.assertIn("no usable PO line", response.text)
         self.assertIn("I7", response.text)
 
+    def test_database_of_another_version_asks_for_a_new_load(self):
+        self.db.write_text("not a database")
+        self.assertIn("No data is loaded yet", self.page("/data"))
+        self.client.post("/data/sample", data={"lines": "60", "suppliers": "8"})
+        self.assertIn("60 PO lines", self.page("/data"))
+
     def test_nothing_chosen(self):
         self.assertIn("Choose the CSV files", self.client.post("/data/upload").text)
 
