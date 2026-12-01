@@ -46,6 +46,7 @@ class Generator:
         self.make_contracts()
         self.make_po_lines()
         self.make_receipts_and_invoices()
+        self.make_quotes()
         return self.tables
 
     # ---- master data -----------------------------------------------------
@@ -235,6 +236,63 @@ class Generator:
                      "po_line_id": po["po_line_id"], "invoice_date": dated.isoformat(),
                      "quantity": quantity, "unit_price": dollars(cents)})
         return number
+
+    # ---- quotes ----------------------------------------------------------
+
+    def make_quotes(self):
+        """One request for quotation per item, answered by up to five suppliers."""
+        # Example exchange rates, not market rates.
+        self.tables["fx_rates"] = [
+            {"currency": "USD", "usd_per_unit": "1"},
+            {"currency": "EUR", "usd_per_unit": "1.10"},
+            {"currency": "CAD", "usd_per_unit": "0.74"},
+            {"currency": "MXN", "usd_per_unit": "0.055"},
+            {"currency": "CNY", "usd_per_unit": "0.14"},
+        ]
+        self.usd_per = {r["currency"]: float(r["usd_per_unit"]) for r in self.tables["fx_rates"]}
+        self.tables["rfqs"] = []
+        self.tables["quotes"] = []
+        self.tables["price_breaks"] = []
+        suppliers = {row["supplier_id"]: row for row in self.tables["suppliers"]}
+        for item in self.tables["items"]:
+            sellers = self.sellers(item)
+            if len(sellers) < 2:
+                continue
+            rfq_id = f"RFQ{len(self.tables['rfqs']) + 1:03d}"
+            annual = self.random.choice([500, 1000, 2500, 5000, 12000])
+            self.tables["rfqs"].append(
+                {"rfq_id": rfq_id, "item_id": item["item_id"], "annual_qty": annual})
+            for supplier_id in self.random.sample(sellers, min(5, len(sellers))):
+                self.add_quote(rfq_id, item, suppliers[supplier_id])
+
+    def add_quote(self, rfq_id, item, supplier):
+        currency = {"US": "USD", "MX": "MXN", "CA": "CAD", "CN": "CNY", "DE": "EUR"}[
+            supplier["country"]]
+        abroad = supplier["country"] != "US"
+        overseas = supplier["country"] in ("CN", "DE")
+        usd_cents = self.price_from(supplier["supplier_id"], item["item_id"])
+        if overseas:
+            usd_cents = max(1, round(usd_cents * 0.85))  # cheaper on paper
+
+        def local(cents):
+            return dollars(max(1, round(cents / self.usd_per[currency])))
+
+        quote_id = f"Q{len(self.tables['quotes']) + 1:04d}"
+        self.tables["quotes"].append({
+            "quote_id": quote_id, "rfq_id": rfq_id,
+            "supplier_id": supplier["supplier_id"], "currency": currency,
+            "min_order_qty": self.random.choice([1, 50, 100, 500]),
+            "order_multiple": self.random.choice([1, 10, 25]),
+            "freight_per_order": local(self.random.randint(5000, 60000) * (4 if overseas else 1)),
+            "freight_per_unit": local(usd_cents * self.random.uniform(0.005, 0.03)),
+            "duty_rate": self.random.choice(["0.025", "0.05", "0.075"]) if abroad else "0",
+            "lead_time_days": self.random.randint(35, 70) if overseas else self.random.randint(5, 25),
+            "payment_days": supplier["payment_days"],
+        })
+        for from_qty, factor in ((1, 1.0), (500, 0.96), (2000, 0.92)):
+            self.tables["price_breaks"].append({
+                "quote_id": quote_id, "from_qty": from_qty,
+                "unit_price": local(usd_cents * factor)})
 
     # ---- names as buyers really type them --------------------------------
 
