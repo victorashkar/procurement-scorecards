@@ -2,10 +2,10 @@
 
 from flask import Blueprint, g, render_template, request, url_for
 
-from procurement import db, spend
+from procurement import db, spend, spend_change
 from procurement.web import charts
 from procurement.web.export import csv_file, dollars
-from procurement.web.inputs import choice, period
+from procurement.web.inputs import InputError, choice, period, year_to_date
 
 pages = Blueprint("spend", __name__, url_prefix="/spend")
 
@@ -58,6 +58,32 @@ def export_lines():
     return csv_file("po_lines", ["po_line", "order_date", "supplier", "item", "quantity",
                                  "unit_price_usd", "spend_usd"], [
         (*line[:5], dollars(line.price_cents), dollars(line.spend_cents)) for line in found])
+
+
+@pages.get("/change")
+def change():
+    base, current, changes = asked_change()
+    return render_template("spend_change.html", base=base, period=current, changes=changes,
+                           total=spend_change.total(changes))
+
+
+@pages.get("/change.csv")
+def export_change():
+    _, _, changes = asked_change()
+    return csv_file("spend_change", ["item", "before_usd", "after_usd", "volume_usd", "price_usd",
+                                     "mix_usd", "new_usd", "dropped_usd"], [
+        (row.item, *(dollars(cents) for cents in row[2:])) for row in changes])
+
+
+def asked_change():
+    """The same days of the year before, unless the base period is chosen too."""
+    current = period(request.args, year_to_date(db.last_order(g.conn)))
+    base = period({"start": request.args.get("base_start", ""),
+                   "end": request.args.get("base_end", "")},
+                  spend_change.same_days_year_before(*current))
+    if base.end >= current.start:
+        raise InputError("The first period must end before the second one starts.")
+    return base, current, spend_change.by_item(g.conn, base, current)
 
 
 def lines_link(dimension, key, chosen):

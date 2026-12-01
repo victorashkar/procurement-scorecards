@@ -39,3 +39,7 @@ def period(conn):
         "UNION ALL SELECT max(receipt_date) FROM receipts "
         "UNION ALL SELECT max(invoice_date) FROM invoices)").fetchone()[0]
     return first, last
+
+
+def last_order(conn):
+    return conn.execute("SELECT max(order_date) FROM po_lines").fetchone()[0]

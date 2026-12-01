@@ -41,6 +41,28 @@ class SpendPageTests(SampleTestCase):
     def test_lines_without_a_supplier(self):
         self.assertIn("not linked", self.page("/spend/lines?by=supplier"))
 
+    def test_change_compares_with_the_same_days_a_year_before(self):
+        text = self.page("/spend/change?start=2025-02-01&end=2025-05-31")
+        self.assertIn('name="base_start" value="2024-02-01"', text)
+        rows = self.rows("/spend/change.csv?start=2025-02-01&end=2025-05-31")
+        for row in rows:
+            parts = sum(float(row[f"{part}_usd"])
+                        for part in ("volume", "price", "mix", "new", "dropped"))
+            self.assertAlmostEqual(parts, float(row["after_usd"]) - float(row["before_usd"]),
+                                   delta=0.04)
+
+    def test_change_without_dates_or_orders(self):
+        self.page("/spend/change")
+        self.assertIn("No orders in either period",
+                      self.page("/spend/change?start=2031-01-01&end=2031-12-31"))
+
+    def test_change_periods_may_not_overlap(self):
+        self.assertIn("must end before", self.page(
+            "/spend/change?start=2025-01-01&end=2025-12-31&base_start=2024-06-01"
+            "&base_end=2025-06-01", status=400))
+        self.assertIn("must end before", self.page(
+            "/spend/change?start=2024-01-01&end=2025-12-31", status=400))
+
     def test_empty_period(self):
         text = self.page("/spend/?start=2030-01-01&end=2030-02-01")
         self.assertIn("No orders in this period", text)

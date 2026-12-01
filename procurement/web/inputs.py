@@ -52,6 +52,10 @@ def period(values, default):
     return Period(*dates)
 
 
+def year_to_date(day):
+    return Period(f"{day[:4]}-01-01", day)
+
+
 def choice(values, name, label, options):
     """One of the options; the first is the default."""
     text = values.get(name, "").strip()

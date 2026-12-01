@@ -34,3 +34,4 @@ input[type=number] { width: 7.5em; }
 .inline { display: flex; gap: 6px; }
 .inline button { margin: 0; }
 .inline select { max-width: 220px; }
+.total td { font-weight: 600; }

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Spend change{% endblock %}
+{% macro signed(cents) %}{{ "+" if cents > 0 else "-" if cents < 0 }}{{ "${:,.0f}".format((cents / 100) | abs) }}{% endmacro %}
+{% block content %}
+<p><a href="{{ url_for('spend.show') }}">Spend</a></p>
+<h1>Why did spend change?</h1>
+<form class="filters">
+  <label>First period from <input type="date" name="base_start" value="{{ base.start }}"></label>
+  <label>to <input type="date" name="base_end" value="{{ base.end }}"></label>
+  <label>Second period from <input type="date" name="start" value="{{ period.start }}"></label>
+  <label>to <input type="date" name="end" value="{{ period.end }}"></label>
+  <button>Compare</button>
+  <a href="{{ url_for('spend.export_change', start=period.start, end=period.end, base_start=base.start, base_end=base.end) }}">Download CSV</a>
+</form>
+{% if not changes %}
+<p class="notice">No orders in either period.</p>
+{% else %}
+<table>
+  <thead><tr><th>Item</th><th class="number">Before</th><th class="number">After</th><th class="number">Change</th>
+    <th class="number">Volume</th><th class="number">Price</th><th class="number">Mix</th><th class="number">New item</th><th class="number">Dropped</th></tr></thead>
+  <tbody>
+  {% for row in [total] + changes %}
+    <tr {% if loop.first %}class="total"{% endif %}><td>{{ row.item }}</td>
+      <td class="number">{{ "${:,.0f}".format(row.before / 100) }}</td><td class="number">{{ "${:,.0f}".format(row.after / 100) }}</td>
+      {% for cents in (row.after - row.before, row.volume, row.price, row.mix, row.new, row.dropped) %}
+      <td class="number">{{ signed(cents) if cents else "" }}</td>{% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hint">Volume: more or fewer units at the old average price. Price: the same supplier charges another price.
+  Mix: units moved between suppliers with different prices. The parts add up to the change. Only the price part
+  says something about negotiation.</p>
+{% endif %}
+{% endblock %}
