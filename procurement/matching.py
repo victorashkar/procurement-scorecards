@@ -10,6 +10,8 @@ and list every disagreement before the money leaves.
 import re
 from collections import defaultdict, namedtuple
 
+from procurement.parsing import format_money
+
 # po_line_id, kind of problem, and the cents at risk
 Problem = namedtuple("Problem", "po_line_id kind cents invoice_id")
 
@@ -20,7 +22,12 @@ DUPLICATE = "DUPLICATE"    # the same bill sent twice
 NO_RECEIPT = "NO_RECEIPT"  # billed, nothing received
 
 
-def match_all(conn, price_tolerance=0.01, qty_tolerance=0.0):
+# Shares of the PO price and of the accepted or ordered quantity.
+PRICE_TOLERANCE = 0.01
+QTY_TOLERANCE = 0.0
+
+
+def match_all(conn, price_tolerance=PRICE_TOLERANCE, qty_tolerance=QTY_TOLERANCE):
     """Check every invoiced PO line. Returns a list of Problems."""
     accepted = dict(conn.execute(
         "SELECT po_line_id, sum(quantity - rejected) FROM receipts GROUP BY po_line_id"))
@@ -34,6 +41,25 @@ def match_all(conn, price_tolerance=0.01, qty_tolerance=0.0):
             problems += match_line(po, accepted.get(line), invoices[line],
                                    price_tolerance, qty_tolerance)
     return problems
+
+
+LineFacts = namedtuple("LineFacts", "po receipts invoices problems")
+
+
+def line_facts(conn, po_line_id, price_tolerance=PRICE_TOLERANCE, qty_tolerance=QTY_TOLERANCE):
+    """Order, receipts, invoices and problems of one PO line, or None."""
+    po = conn.execute(
+        "SELECT p.*, i.description, s.name FROM po_lines p JOIN items i USING (item_id) "
+        "LEFT JOIN suppliers s USING (supplier_id) WHERE po_line_id = ?", (po_line_id,)).fetchone()
+    if po is None:
+        return None
+    receipts = conn.execute("SELECT * FROM receipts WHERE po_line_id = ? "
+                            "ORDER BY receipt_date, receipt_id", (po_line_id,)).fetchall()
+    invoices = conn.execute("SELECT * FROM invoices WHERE po_line_id = ? "
+                            "ORDER BY invoice_date, invoice_id", (po_line_id,)).fetchall()
+    accepted = sum(r["quantity"] - r["rejected"] for r in receipts) if receipts else None
+    problems = match_line(po, accepted, invoices, price_tolerance, qty_tolerance) if invoices else []
+    return LineFacts(po, receipts, invoices, problems)
 
 
 def match_line(po, accepted, invoices, price_tolerance, qty_tolerance):
@@ -87,6 +113,29 @@ def is_repeat(invoice, earlier, over_billed):
 def plain(number):
     """'INV-0042' and 'inv 0042' are the same number."""
     return re.sub(r"[^a-z0-9]", "", number.lower())
+
+
+def explain(facts):
+    """One sentence per problem with the numbers that caused it."""
+    po, accepted = facts.po, sum(r["quantity"] - r["rejected"] for r in facts.receipts)
+    invoices = {invoice["invoice_id"]: invoice for invoice in facts.invoices}
+    duplicates = {p.invoice_id for p in facts.problems if p.kind == DUPLICATE}
+    billed = sum(i["quantity"] for i in facts.invoices if i["invoice_id"] not in duplicates)
+    sentences = []
+    for problem in facts.problems:
+        invoice = invoices[problem.invoice_id]
+        number, price = invoice["invoice_number"], invoice["unit_price_cents"]
+        sentences.append({
+            NO_RECEIPT: f"{number} bills {invoice['quantity']} units, but no receipt was recorded.",
+            DUPLICATE: f"{number} repeats an earlier bill for the same {invoice['quantity']} units "
+                       f"at {format_money(price)}.",
+            PRICE: f"{number} bills {format_money(price)} a unit; the order says "
+                   f"{format_money(po['unit_price_cents'])}.",
+            QUANTITY: f"{billed} units are billed without repeats, but {accepted} were accepted.",
+            OVER_ORDER: f"{min(billed, accepted)} units are accepted and billed, but "
+                        f"{po['quantity']} were ordered.",
+        }[problem.kind])
+    return sentences
 
 
 def value(invoice):

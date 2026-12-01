@@ -94,6 +94,37 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L1", quantity=100, price=1100)
         self.assertEqual(self.found(), [("PRICE", 10000), ("QUANTITY", 10000)])
 
+    def test_one_line_alone_gives_the_same_problems(self):
+        add_receipt(self.conn, "L1", quantity=130, rejected=10)
+        add_invoice(self.conn, "L1", quantity=150, price=1100)
+        add_po(self.conn, "L2")
+        add_invoice(self.conn, "L2")
+        everything = matching.match_all(self.conn)
+        for line in ("L1", "L2"):
+            self.assertEqual(matching.line_facts(self.conn, line).problems,
+                             [p for p in everything if p.po_line_id == line])
+        self.assertIsNone(matching.line_facts(self.conn, "L9"))
+
+    def explained(self):
+        return matching.explain(matching.line_facts(self.conn, "L1"))
+
+    def test_explanations_name_the_numbers(self):
+        add_receipt(self.conn, "L1", quantity=130, rejected=10)
+        add_invoice(self.conn, "L1", quantity=150, price=1100, number="A1")
+        self.assertEqual(self.explained(), [
+            "A1 bills $11.00 a unit; the order says $10.00.",
+            "150 units are billed without repeats, but 120 were accepted.",
+            "120 units are accepted and billed, but 100 were ordered."])
+
+    def test_explanation_of_a_repeat_and_of_a_bill_without_delivery(self):
+        add_invoice(self.conn, "L1", number="A1")
+        self.assertEqual(self.explained(),
+                         ["A1 bills 100 units, but no receipt was recorded."])
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", number="A-1", dated="2025-02-09")
+        self.assertEqual(self.explained(),
+                         ["A-1 repeats an earlier bill for the same 100 units at $10.00."])
+
 
 if __name__ == "__main__":
     unittest.main()
