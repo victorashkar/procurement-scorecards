@@ -11,11 +11,12 @@ BLOCKED_GRADE = "D"
 Offer = namedtuple("Offer", "quote_id supplier_id name grade list_price cost blocked")
 
 
-def compare(conn, rfq_id, cards=(), assume=landed_cost.DEFAULTS):
+def compare(conn, rfq_id, cards=(), assume=landed_cost.DEFAULTS, annual_qty=None):
     """Every quote for the RFQ, cheapest landed cost first, blocked ones last.
 
     cards: scorecards. They supply each supplier's real reject rate, and a
-    supplier graded D is shown but not recommended.
+    supplier graded D is shown but not recommended. annual_qty replaces the
+    quantity of the RFQ, to try another volume.
     """
     rfq = conn.execute("SELECT * FROM rfqs WHERE rfq_id = ?", (rfq_id,)).fetchone()
     if rfq is None:
@@ -25,7 +26,8 @@ def compare(conn, rfq_id, cards=(), assume=landed_cost.DEFAULTS):
     offers = []
     for quote in read_quotes(conn, rfq_id):
         card = card_for.get(quote.supplier_id)
-        cost = landed_cost.best_cost(quote, rfq["annual_qty"], reject_rate(card), assume)
+        cost = landed_cost.best_cost(quote, annual_qty or rfq["annual_qty"], reject_rate(card),
+                                     assume)
         grade = card.grade if card else "NR"
         offers.append(Offer(
             quote.quote_id, quote.supplier_id, names[quote.supplier_id], grade,
@@ -43,6 +45,18 @@ def lowest_list_price(offers):
     """What a buyer who only looks at unit price would choose."""
     allowed = [offer for offer in offers if not offer.blocked]
     return min(allowed, key=lambda offer: (offer.list_price, offer.quote_id), default=None)
+
+
+PART_NAMES = ("goods", "freight", "duty", "ordering", "holding", "rejects", "terms")
+
+
+def cost_gap(dearer, cheaper):
+    """[(cost part, dollars a year)]: where the first cost is above the second.
+
+    Biggest difference first; the parts add up to the difference of the totals.
+    """
+    gaps = [(name, getattr(dearer, name) - getattr(cheaper, name)) for name in PART_NAMES]
+    return sorted(gaps, key=lambda gap: -abs(gap[1]))
 
 
 def reject_rate(card):

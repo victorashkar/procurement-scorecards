@@ -1,6 +1,6 @@
 import unittest
 
-from procurement import quotes, scorecard
+from procurement import landed_cost, quotes, scorecard
 from tests.helpers import empty_db
 
 
@@ -28,6 +28,19 @@ class QuoteTests(unittest.TestCase):
         offers = quotes.compare(self.conn, "RFQ1")
         self.assertEqual(quotes.lowest_list_price(offers).quote_id, "Q1")
         self.assertEqual(quotes.recommend(offers).quote_id, "Q2")
+
+    def test_gap_between_two_quotes_by_hand(self):
+        q1, q2 = (landed_cost.cost_at(q, 1000, 100) for q in quotes.read_quotes(self.conn, "RFQ1"))
+        gap = dict(quotes.cost_gap(q1, q2))
+        self.assertAlmostEqual(gap["goods"], -1000)  # $1 a unit cheaper
+        self.assertAlmostEqual(gap["freight"], 10 * (500 - 50))
+        self.assertAlmostEqual(gap["duty"], 450)
+        self.assertAlmostEqual(sum(gap.values()), q1.total - q2.total)
+        self.assertEqual(quotes.cost_gap(q1, q2)[0][0], "freight")
+
+    def test_another_volume_can_be_tried(self):
+        small = quotes.compare(self.conn, "RFQ1", annual_qty=10)
+        self.assertAlmostEqual(small[0].cost.goods, 100)
 
     def test_grade_d_supplier_is_shown_but_not_recommended(self):
         offers = quotes.compare(self.conn, "RFQ1", [card("S2", "D")])
