@@ -112,6 +112,30 @@ def score(metrics, rules=RULES):
     return sum(rules[name][0] * earned for name, earned in points.items()) / total_weight, points
 
 
+Part = namedtuple("Part", "metric value zero full points weight share earned")
+
+
+def explain(card, rules=RULES):
+    """One Part per metric: how the score was put together.
+
+    share is the weight after the missing metrics were left out; earned is what
+    the metric added to the score, so the earned column adds up to the score.
+    """
+    total_weight = sum(rules[name][0] for name in card.points)
+    parts = []
+    for name, (weight, zero, full) in rules.items():
+        points = card.points.get(name)
+        share = weight / total_weight if points is not None and total_weight else None
+        parts.append(Part(name, card.metrics[name], zero, full, points, weight, share,
+                          None if share is None else share * points))
+    return parts
+
+
+def with_weights(weights, rules=RULES):
+    """The rules with other weights: {metric: weight}."""
+    return {name: (weights[name], zero, full) for name, (_, zero, full) in rules.items()}
+
+
 def grade_for(overall, lines, min_lines=MIN_LINES):
     if overall is None or lines < min_lines:
         return "NR"  # not rated
@@ -131,3 +155,31 @@ def build(conn, start, end, problems=None, rules=RULES, min_lines=MIN_LINES):
             grade_for(overall, metrics["lines"], min_lines), metrics, points))
     cards.sort(key=lambda c: (c.grade == "NR", -(c.score or 0), c.supplier_id))
     return cards
+
+
+DueLine = namedtuple("DueLine", "po_line_id item promised last_date ordered received rejected "
+                                "price_cents contract_cents problems")
+
+DUE_LINES_SQL = """
+SELECT p.po_line_id, i.description, p.promised_date, r.last_date, p.quantity,
+       coalesce(r.quantity, 0), coalesce(r.rejected, 0), p.unit_price_cents, c.unit_price_cents
+FROM po_lines p
+JOIN items i USING (item_id)
+LEFT JOIN (SELECT po_line_id, sum(quantity) AS quantity, sum(rejected) AS rejected,
+                  max(receipt_date) AS last_date
+           FROM receipts WHERE receipt_date <= :end GROUP BY po_line_id) r USING (po_line_id)
+LEFT JOIN contracts c ON c.supplier_id = p.supplier_id AND c.item_id = p.item_id
+                     AND p.order_date BETWEEN c.start_date AND c.end_date
+WHERE p.supplier_id = :supplier AND p.promised_date BETWEEN :start AND :end
+GROUP BY p.po_line_id
+ORDER BY p.promised_date, p.po_line_id
+"""
+
+
+def due_lines(conn, supplier_id, start, end, problems):
+    """The PO lines a scorecard was measured on, with the facts that count."""
+    kinds = {}
+    for problem in problems:
+        kinds.setdefault(problem.po_line_id, []).append(problem.kind)
+    rows = conn.execute(DUE_LINES_SQL, {"supplier": supplier_id, "start": start, "end": end})
+    return [DueLine(*row, kinds.get(row[0], [])) for row in rows]

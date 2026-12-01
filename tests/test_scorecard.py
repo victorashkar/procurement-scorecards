@@ -1,6 +1,6 @@
 import unittest
 
-from procurement import scorecard
+from procurement import matching, scorecard
 from tests.helpers import add_contract, add_invoice, add_po, add_receipt, empty_db
 
 YEAR = ("2025-01-01", "2025-12-31")
@@ -109,6 +109,44 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(scorecard.grade_for(69.96, 50), "B")
         self.assertEqual(scorecard.grade_for(100, 9), "NR")
         self.assertEqual(scorecard.grade_for(None, 99), "NR")
+
+
+class ExplainTests(unittest.TestCase):
+    def test_earned_points_add_up_to_the_score(self):
+        metrics = {"lines": 50, "on_time": 0.89, "quality": 0.999, "fill": 0.95,
+                   "price": None, "billing": 0.85}
+        overall, points = scorecard.score(metrics)
+        card = scorecard.Scorecard("S1", "Acme", 50, overall, "C", metrics, points)
+        parts = {part.metric: part for part in scorecard.explain(card)}
+        # Weights 30 + 25 + 15 + 15 = 85 are left once price is missing.
+        self.assertAlmostEqual(parts["on_time"].earned, 30 / 85 * 50)
+        self.assertAlmostEqual(parts["quality"].earned, 25 / 85 * 100)
+        self.assertAlmostEqual(parts["fill"].earned, 15 / 85 * 50)
+        self.assertAlmostEqual(parts["billing"].earned, 0)
+        self.assertIsNone(parts["price"].earned)
+        self.assertAlmostEqual(sum(p.earned for p in parts.values() if p.earned is not None),
+                               overall)
+
+    def test_other_weights_keep_the_limits(self):
+        rules = scorecard.with_weights({**dict.fromkeys(scorecard.RULES, 0), "fill": 7})
+        self.assertEqual(rules["fill"], (7, 0.90, 1.00))
+        self.assertEqual(scorecard.score({"on_time": 0.0, "quality": 0.0, "fill": 1.0,
+                                          "price": 1.0, "billing": 0.0}, rules)[0], 100)
+
+
+class DueLineTests(unittest.TestCase):
+    def test_facts_of_one_line(self):
+        conn = empty_db()
+        self.addCleanup(conn.close)
+        add_contract(conn, "C1", price=900)
+        add_po(conn, "L1", price=1000)
+        add_receipt(conn, "L1", quantity=60, rejected=5, received="2025-01-20")
+        add_receipt(conn, "L1", quantity=40, received="2025-02-03")
+        add_invoice(conn, "L1", quantity=100)
+        add_po(conn, "L2", promised="2026-01-31")
+        (line,) = scorecard.due_lines(conn, "S1", *YEAR, matching.match_all(conn))
+        self.assertEqual(line, ("L1", "Steel bar", "2025-01-31", "2025-02-03", 100, 100, 5,
+                                1000, 900, ["QUANTITY"]))
 
 
 class BuildTests(unittest.TestCase):
