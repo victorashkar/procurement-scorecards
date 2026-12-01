@@ -100,6 +100,7 @@ class ScoreTests(unittest.TestCase):
     def test_grade_limits(self):
         grades = [scorecard.grade_for(s, 50) for s in (100, 85, 84.9, 70, 55, 54.9, 0)]
         self.assertEqual(grades, ["A", "A", "B", "B", "C", "D", "D"])
+        self.assertEqual(scorecard.grade_for(69.96, 50), "B")
         self.assertEqual(scorecard.grade_for(100, 9), "NR")
         self.assertEqual(scorecard.grade_for(None, 99), "NR")
 

@@ -115,6 +115,8 @@ def score(metrics, rules=RULES):
 def grade_for(overall, lines, min_lines=MIN_LINES):
     if overall is None or lines < min_lines:
         return "NR"  # not rated
+    # Grade the score as it is printed, so a "70.0" is never shown next to a C.
+    overall = round(overall, 1)
     return next(letter for limit, letter in GRADES if overall >= limit)
 
 
