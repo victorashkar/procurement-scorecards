@@ -34,7 +34,7 @@ def spending(conn, start, end):
         classes = spend.abc_classes(groups)
         parts.append(f"### By {dimension}\n\n" + table(
             [dimension.title(), "Spend", "Lines", "Share", "Class"],
-            [(g.name, format_money(g.spend_cents), g.lines, percent(g.share), classes[g.name])
+            [(g.name, format_money(g.spend_cents), g.lines, percent(g.share), classes[g.key])
              for g in groups]))
     parts.append("### By month\n\n" + table(
         ["Month", "Spend", "Lines"],

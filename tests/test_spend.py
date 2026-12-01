@@ -41,6 +41,14 @@ class SpendTests(unittest.TestCase):
         self.assertEqual(spend.total(self.conn, *YEAR), 0)
         self.assertEqual(self.groups("category"), [])
 
+    def test_two_suppliers_with_one_name_stay_apart(self):
+        self.conn.execute("UPDATE suppliers SET name = 'Acme Steel Inc'")
+        add_po(self.conn, "L1", supplier="S1", quantity=30)
+        add_po(self.conn, "L2", supplier="S2", quantity=10)
+        found = spend.by(self.conn, "supplier", *YEAR)
+        self.assertEqual([(g.key, g.spend_cents) for g in found], [("S1", 30000), ("S2", 10000)])
+        self.assertEqual(spend.abc_classes(found), {"S1": "A", "S2": "A"})
+
     def test_unknown_dimension(self):
         with self.assertRaises(KeyError):
             spend.by(self.conn, "colour; DROP TABLE items", *YEAR)
@@ -48,7 +56,7 @@ class SpendTests(unittest.TestCase):
 
 class AbcTests(unittest.TestCase):
     def classes(self, *cents):
-        groups = [spend.Group(str(i), value, 1, 0) for i, value in enumerate(cents)]
+        groups = [spend.Group(i, str(i), value, 1, 0) for i, value in enumerate(cents)]
         return "".join(spend.abc_classes(groups).values())
 
     def test_group_that_crosses_80_percent_is_still_a(self):

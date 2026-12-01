@@ -6,15 +6,17 @@ takes a period, and order dates on both ends count.
 
 from collections import namedtuple
 
-Group = namedtuple("Group", "name spend_cents lines share")
+# key is the id behind the name, so two suppliers called the same stay apart.
+Group = namedtuple("Group", "key name spend_cents lines share")
 
 UNLINKED = "(unlinked supplier)"
 
+# dimension -> (SQL key, SQL name)
 GROUP_BY = {
-    "category": "i.category",
-    "supplier": f"coalesce(s.name, '{UNLINKED}')",
-    "month": "substr(p.order_date, 1, 7)",
-    "item": "i.description",
+    "category": ("i.category", "i.category"),
+    "supplier": ("p.supplier_id", f"coalesce(s.name, '{UNLINKED}')"),
+    "month": ("substr(p.order_date, 1, 7)", "substr(p.order_date, 1, 7)"),
+    "item": ("i.item_id", "i.description"),
 }
 
 
@@ -29,23 +31,23 @@ def by(conn, dimension, start, end):
 
     Months come back in date order.
     """
-    column = GROUP_BY[dimension]
+    key, name = GROUP_BY[dimension]
     order = "name" if dimension == "month" else "spend DESC, name"
     rows = conn.execute(f"""
-        SELECT {column} AS name, sum(p.quantity * p.unit_price_cents) AS spend,
+        SELECT {key} AS key, {name} AS name, sum(p.quantity * p.unit_price_cents) AS spend,
                count(*) AS lines
         FROM po_lines p
         JOIN items i USING (item_id)
         LEFT JOIN suppliers s USING (supplier_id)
         WHERE p.order_date BETWEEN ? AND ?
-        GROUP BY {column} ORDER BY {order}""", (start, end)).fetchall()
+        GROUP BY 1 ORDER BY {order}""", (start, end)).fetchall()
     everything = sum(row["spend"] for row in rows)
-    return [Group(row["name"], row["spend"], row["lines"],
+    return [Group(row["key"], row["name"], row["spend"], row["lines"],
                   row["spend"] / everything if everything else 0.0) for row in rows]
 
 
 def abc_classes(groups):
-    """Pareto split: A = first 80% of spend, B = next 15%, C = the tail.
+    """{key: class} by the Pareto split: A = first 80% of spend, B = next 15%, C = the tail.
 
     groups must be sorted biggest first. A group is classed by where it starts,
     so the one that crosses the 80% line is still an A. Whole cents keep a group
@@ -55,7 +57,7 @@ def abc_classes(groups):
     classes, before = {}, 0
     for group in groups:
         share_before = before * 100
-        classes[group.name] = ("A" if share_before < 80 * everything else
+        classes[group.key] = ("A" if share_before < 80 * everything else
                                "B" if share_before < 95 * everything else "C")
         before += group.spend_cents
     return classes
