@@ -12,6 +12,8 @@ import tempfile
 import time
 
 from procurement import (
+    award,
+    cost_ratio,
     db,
     landed_cost,
     loader,
@@ -168,6 +170,37 @@ def quote_search(lines, seeds):
     ]))
 
 
+def methods(lines, seeds):
+    """How often the rating methods and the award methods disagree."""
+    agreements, awards, differ = [], 0, dict.fromkeys(["price_landed", "landed_value"], 0)
+    for seed in seeds:
+        conn, _, problems, _ = run_once(lines, seed)
+        cards = scorecard.build(conn, *PERIOD, problems)
+        scores = {card.supplier_id: card.score for card in cards if card.grade != "NR"}
+        by_cost = [r.supplier_id for r in cost_ratio.rate(conn, *PERIOD, problems)
+                   if r.supplier_id in scores]
+        agreements.append(cost_ratio.rank_agreement(list(scores), by_cost))
+        for (rfq_id,) in conn.execute("SELECT rfq_id FROM rfqs").fetchall():
+            chosen = award.compare(quotes.compare(conn, rfq_id, cards), scores)
+            if not chosen:
+                continue
+            price, landed, value = (choice.offer.quote_id for choice in chosen)
+            awards += 1
+            differ["price_landed"] += price != landed
+            differ["landed_value"] += landed != value
+        conn.close()
+    print("\n## Methods\n")
+    print(table(["Measure", "Result"], [
+        ("Rank agreement of weighted points and cost ratio (lowest to highest seed)",
+         f"{min(agreements):.2f} to {max(agreements):.2f}"),
+        ("RFQs with an award", awards),
+        ("Lowest price and lowest landed cost choose another quote",
+         f"{differ['price_landed']} ({percent(differ['price_landed'] / awards)})"),
+        ("Lowest landed cost and best value choose another quote",
+         f"{differ['landed_value']} ({percent(differ['landed_value'] / awards)})"),
+    ]))
+
+
 def every_size(quote, annual):
     low, high = landed_cost.size_limits(quote, annual)
     return min(landed_cost.cost_at(quote, annual, size).total
@@ -182,6 +215,7 @@ def main():
     speed([1000] if quick else [5000, 20000, 50000])
     accuracy(*((1000, [1]) if quick else (10000, [1, 2, 3, 4, 5])))
     quote_search(*((1000, [1]) if quick else (10000, [1, 2, 3, 4, 5])))
+    methods(*((1000, [1]) if quick else (10000, [1, 2, 3, 4, 5])))
 
 
 if __name__ == "__main__":
