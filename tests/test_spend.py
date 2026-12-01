@@ -49,6 +49,23 @@ class SpendTests(unittest.TestCase):
         self.assertEqual([(g.key, g.spend_cents) for g in found], [("S1", 30000), ("S2", 10000)])
         self.assertEqual(spend.abc_classes(found), {"S1": "A", "S2": "A"})
 
+    def test_lines_of_every_group_add_up_to_the_group(self):
+        add_po(self.conn, "L1", quantity=10)
+        add_po(self.conn, "L2", quantity=30, supplier="S2")
+        add_po(self.conn, "L3", quantity=20, supplier=None)
+        add_po(self.conn, "L4", quantity=99, item="I2", ordered="2025-06-01")
+        for dimension in spend.GROUP_BY:
+            for group in spend.by(self.conn, dimension, *YEAR):
+                found = spend.lines(self.conn, dimension, group.key, *YEAR)
+                self.assertEqual((sum(f.spend_cents for f in found), len(found)),
+                                 (group.spend_cents, group.lines), (dimension, group.key))
+
+    def test_unlinked_lines_show_the_typed_name_biggest_first(self):
+        add_po(self.conn, "L1", supplier=None, quantity=1)
+        add_po(self.conn, "L2", supplier=None, quantity=2)
+        found = spend.lines(self.conn, "supplier", None, *YEAR)
+        self.assertEqual([(f.po_line_id, f.supplier) for f in found], [("L2", "?"), ("L1", "?")])
+
     def test_unknown_dimension(self):
         with self.assertRaises(KeyError):
             spend.by(self.conn, "colour; DROP TABLE items", *YEAR)

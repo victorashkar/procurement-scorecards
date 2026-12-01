@@ -46,6 +46,22 @@ def by(conn, dimension, start, end):
                   row["spend"] / everything if everything else 0.0) for row in rows]
 
 
+Line = namedtuple("Line", "po_line_id order_date supplier item quantity price_cents spend_cents")
+
+
+def lines(conn, dimension, key, start, end):
+    """The PO lines inside one group of by(), biggest first."""
+    column, _ = GROUP_BY[dimension]
+    return [Line(*row) for row in conn.execute(f"""
+        SELECT p.po_line_id, p.order_date, coalesce(s.name, p.supplier_name), i.description,
+               p.quantity, p.unit_price_cents, p.quantity * p.unit_price_cents AS spend
+        FROM po_lines p
+        JOIN items i USING (item_id)
+        LEFT JOIN suppliers s USING (supplier_id)
+        WHERE p.order_date BETWEEN ? AND ? AND {column} IS ?
+        ORDER BY spend DESC, p.po_line_id""", (start, end, key))]
+
+
 def abc_classes(groups):
     """{key: class} by the Pareto split: A = first 80% of spend, B = next 15%, C = the tail.
 

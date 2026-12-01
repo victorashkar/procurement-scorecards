@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Order lines{% endblock %}
+{% block content %}
+<h1>Order lines: {{ dimension }} {{ key or "not linked" }}</h1>
+<p>{{ lines | length }} lines from {{ period.start }} to {{ period.end }}, together
+  <strong>{{ lines | sum(attribute="spend_cents") | money }}</strong>.
+  <a href="{{ url_for('spend.export_lines', by=dimension, key=key, start=period.start, end=period.end) }}">Download CSV</a></p>
+<table>
+  <thead><tr><th>PO line</th><th>Ordered</th><th>Supplier</th><th>Item</th><th class="number">Quantity</th>
+    <th class="number">Unit price</th><th class="number">Spend</th></tr></thead>
+  <tbody>
+  {% for line in lines[:500] %}
+    <tr><td>{{ line.po_line_id }}</td><td>{{ line.order_date }}</td><td>{{ line.supplier }}</td><td>{{ line.item }}</td>
+      <td class="number">{{ line.quantity }}</td><td class="number">{{ line.price_cents | money }}</td>
+      <td class="number">{{ line.spend_cents | money }}</td></tr>
+  {% else %}
+    <tr><td colspan="7">No lines.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if lines | length > 500 %}<p class="hint">The page shows the 500 biggest; the CSV has all {{ lines | length }}.</p>{% endif %}
+{% endblock %}

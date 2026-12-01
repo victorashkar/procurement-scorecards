@@ -1,6 +1,6 @@
 """The first page: one number per area, and where to look next."""
 
-from flask import Blueprint, g, render_template, request, url_for
+from flask import Blueprint, g, render_template, request
 
 from procurement import db, matching, scorecard, spend
 from procurement.parsing import format_money
@@ -33,10 +33,6 @@ def show():
     ]
     return render_template(
         "overview.html", period=chosen, facts=facts,
-        month_chart=charts.line([(m.name, m.spend_cents) for m in months], whole_dollars),
+        month_chart=charts.line([(m.name, m.spend_cents) for m in months], charts.whole_dollars),
         category_chart=charts.bars([(c.name, c.spend_cents, None) for c in categories],
-                                   whole_dollars))
-
-
-def whole_dollars(cents):
-    return f"${cents / 100:,.0f}"
+                                   charts.whole_dollars))

@@ -36,3 +36,13 @@ def period(values, default):
     if dates[0] > dates[1]:
         raise InputError(f"From ({dates[0]}) is after To ({dates[1]}).")
     return Period(*dates)
+
+
+def choice(values, name, label, options):
+    """One of the options; the first is the default."""
+    text = values.get(name, "").strip()
+    if not text:
+        return next(iter(options))
+    if text not in options:
+        raise InputError(f"{label} must be one of {', '.join(options)}, not {text!r}.")
+    return text

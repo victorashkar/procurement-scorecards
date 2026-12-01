@@ -100,6 +100,10 @@ def line(points, show, low=None, high=None):
     return svg(top + height + 28, parts)
 
 
+def whole_dollars(cents):
+    return f"${cents / 100:,.0f}"
+
+
 def legend(names):
     items = "".join(f'<li><span style="background:{colour}"></span>{escape(name)}</li>'
                     for name, colour in zip(names, COLOURS))
