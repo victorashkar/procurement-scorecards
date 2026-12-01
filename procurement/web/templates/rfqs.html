@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Quotes{% endblock %}
+{% block content %}
+<h1>Requests for quotation</h1>
+{% if rows %}
+<table>
+  <thead><tr><th>RFQ</th><th>Item</th><th class="number">Per year</th><th class="number">Quotes</th>
+    <th>Lowest landed cost</th><th class="number">Landed / unit</th><th>Lowest list price</th></tr></thead>
+  <tbody>
+  {% for rfq, count, best, cheapest in rows %}
+    <tr>
+      <td><a href="{{ url_for('quotes.detail', rfq_id=rfq.rfq_id) }}">{{ rfq.rfq_id }}</a></td>
+      <td>{{ rfq.description }}</td>
+      <td class="number">{{ "{:,}".format(rfq.annual_qty) }}</td><td class="number">{{ count }}</td>
+      {% if best %}
+      <td>{{ best.name }}</td><td class="number">{{ "${:,.2f}".format(best.cost.per_unit) }}</td>
+      <td>{{ "the same quote" if cheapest.quote_id == best.quote_id else cheapest.name }}</td>
+      {% else %}<td colspan="3">no quote from a supplier that is not graded D</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="notice">The loaded data has no requests for quotation (rfqs.csv, quotes.csv, price_breaks.csv, fx_rates.csv).</p>
+{% endif %}
+{% endblock %}

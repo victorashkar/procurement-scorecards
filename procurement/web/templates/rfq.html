@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}{{ rfq.rfq_id }}{% endblock %}
+{% macro usd(value) %}{{ "-" if value < 0 }}{{ "${:,.0f}".format(value | abs) }}{% endmacro %}
+{% block content %}
+<p><a href="{{ url_for('quotes.show') }}">All requests</a></p>
+<h1>{{ rfq.rfq_id }}: {{ rfq.description }}</h1>
+<form class="filters">
+  <label>Annual quantity <input type="number" name="annual_qty" value="{{ annual }}" min="1"></label>
+  <label>Cost per order ($) <input name="order_cost" value="{{ assume.order_cost }}"></label>
+  <label>Carrying rate <input name="carrying_rate" value="{{ assume.carrying_rate }}"></label>
+  <label>Capital rate <input name="capital_rate" value="{{ assume.capital_rate }}"></label>
+  <label>Reject handling share <input name="reject_cost_share" value="{{ assume.reject_cost_share }}"></label>
+  <label>Weight of price (best value) <input name="price_weight" value="{{ price_weight }}"></label>
+  <button>Compare</button>
+  <a href="{{ url_for('quotes.detail', rfq_id=rfq.rfq_id) }}">Reset</a>
+  <a href="{{ url_for('quotes.export', rfq_id=rfq.rfq_id, **links) }}">Download CSV</a>
+</form>
+{% if not offers %}
+<p class="notice">No quote with a price was received for this request.</p>
+{% else %}
+
+<h2>Landed cost per year</h2>
+<p class="hint">The bars leave out payment terms, which lower the cost. Freight, duty and prices are converted to US dollars.</p>
+{{ chart }}
+<table>
+  <thead><tr><th>Supplier</th><th>Grade</th><th class="number">List price</th><th class="number">Order size</th>
+    <th class="number">Goods</th><th class="number">Freight</th><th class="number">Duty</th><th class="number">Ordering</th>
+    <th class="number">Holding</th><th class="number">Rejects</th><th class="number">Terms</th><th class="number">Total</th>
+    <th class="number">Per unit</th></tr></thead>
+  <tbody>
+  {% for offer in offers %}
+    <tr>
+      <td>{{ offer.name }}</td><td>{{ offer.grade }}{{ " (blocked)" if offer.blocked }}</td>
+      <td class="number">{{ "${:,.2f}".format(offer.list_price) }}</td><td class="number">{{ offer.cost.order_qty }}</td>
+      <td class="number">{{ usd(offer.cost.goods) }}</td><td class="number">{{ usd(offer.cost.freight) }}</td>
+      <td class="number">{{ usd(offer.cost.duty) }}</td><td class="number">{{ usd(offer.cost.ordering) }}</td>
+      <td class="number">{{ usd(offer.cost.holding) }}</td><td class="number">{{ usd(offer.cost.rejects) }}</td>
+      <td class="number">{{ usd(offer.cost.terms) }}</td><td class="number"><strong>{{ usd(offer.cost.total) }}</strong></td>
+      <td class="number">{{ "${:,.2f}".format(offer.cost.per_unit) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if not best %}
+<p class="notice">Every supplier that quoted is graded D, so none is recommended.</p>
+{% else %}
+<h2>Who wins, by method</h2>
+<table>
+  <thead><tr><th>Method</th><th>Supplier</th><th>Because</th></tr></thead>
+  <tbody>
+  {% for row in awards %}<tr><td>{{ row.method }}</td><td>{{ row.offer.name }}</td><td>{{ row.reason }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p class="hint">Lowest price fits a one-off standard item delivered free from a known supplier. Landed cost fits a repeat
+  purchase where freight, stock and duty differ. Best value fits items where a late or bad delivery hurts more than its
+  handling cost. Suppliers without a grade get the neutral score 70.</p>
+
+{% if cheapest.quote_id != best.quote_id %}
+<h2>Why the lowest list price does not win</h2>
+<p>{{ cheapest.name }} has the lowest list price but costs {{ usd(cheapest.cost.total - best.cost.total) }} a year more than {{ best.name }}:</p>
+<table>
+  <thead><tr><th>Part</th><th class="number">{{ cheapest.name }} compared with {{ best.name }}</th></tr></thead>
+  <tbody>{% for part, dollars in gap %}<tr><td>{{ part }}</td><td class="number">{{ "+" if dollars > 0 }}{{ usd(dollars) }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><th>Together</th><th class="number">{{ usd(cheapest.cost.total - best.cost.total) }}</th></tr></tfoot>
+</table>
+{% endif %}
+
+<h2>Best value points</h2>
+<table>
+  <thead><tr><th>Supplier</th><th class="number">Price points</th><th class="number">Supplier score</th><th class="number">Value</th></tr></thead>
+  <tbody>
+  {% for value in values %}
+    <tr><td>{{ value.offer.name }}</td><td class="number">{{ "%.1f" | format(value.price_points) }}</td>
+      <td class="number">{{ "%.1f" | format(value.supplier_score) }}</td><td class="number">{{ "%.1f" | format(value.total) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% set cuts, tipping = firmness %}
+<h2>How firm is the lowest landed cost?</h2>
+<table>
+  <thead><tr><th>Supplier</th><th class="number">Price cut needed to match {{ best.name }}</th></tr></thead>
+  <tbody>
+  {% for quote_id, cut in cuts.items() if quote_id != best.quote_id %}
+    <tr><td>{{ names[quote_id] }}</td><td class="number">{{ "not possible on price alone" if cut is none else cut | percent }}</td></tr>
+  {% else %}<tr><td colspan="2">There is no other quote to compare.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Assumption</th><th class="number">Now</th><th class="number">Falls to</th><th>Then wins</th><th class="number">Rises to</th><th>Then wins</th></tr></thead>
+  <tbody>
+  {% for point in tipping %}
+    <tr><td>{{ point.name }}</td><td class="number">{{ "{:,.4g}".format(point.now) if point.now < 1000 else "{:,.0f}".format(point.now) }}</td>
+      {% for value, winner in ((point.change_below, point.winner_below), (point.change_above, point.winner_above)) %}
+      {% if winner %}<td class="number">{{ "{:,.3g}".format(value) if value < 1000 else "{:,.0f}".format(value) }}</td><td>{{ names[winner] }}</td>
+      {% else %}<td class="number">-</td><td>no change</td>{% endif %}
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hint">Each assumption is moved alone, in 5% steps, from a quarter to four times its value.</p>
+{% endif %}
+{% endif %}
+{% endblock %}
