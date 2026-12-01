@@ -45,6 +45,7 @@ class Generator:
         self.make_suppliers()
         self.make_contracts()
         self.make_po_lines()
+        self.make_receipts_and_invoices()
         return self.tables
 
     # ---- master data -----------------------------------------------------
@@ -155,6 +156,85 @@ class Generator:
         supplier_id = self.random.choice(self.sellers(item))
         cents = self.price_from(supplier_id, item["item_id"])
         return supplier_id, max(1, round(cents * self.random.uniform(0.97, 1.05)))
+
+    # ---- receipts and invoices -------------------------------------------
+
+    def make_receipts_and_invoices(self):
+        """Deliver and bill every PO line, planting known billing errors."""
+        self.tables["receipts"] = []
+        self.tables["invoices"] = []
+        self.tables["true_exceptions"] = []
+        truth = {row["po_line_id"]: row["supplier_id"] for row in self.tables["true_suppliers"]}
+        ordinary = {"late": 0.10, "reject": 0.01, "billing": 0.04}
+        for po in self.tables["po_lines"]:
+            habits = self.personality.get(truth[po["po_line_id"]], ordinary)
+            self.deliver_and_bill(po, habits)
+
+    def deliver_and_bill(self, po, habits):
+        error = None
+        if self.random.random() < habits["billing"]:
+            error = self.random.choice(["PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"])
+            self.tables["true_exceptions"].append(
+                {"po_line_id": po["po_line_id"], "kind": error})
+        po_cents = round(float(po["unit_price"]) * 100)
+        due = date.fromisoformat(po["promised_date"])
+
+        if error == "NO_RECEIPT":
+            self.add_invoice(po, due, po["quantity"], po_cents)
+            return
+
+        # A quarter of orders arrive, and are billed, in two equal shipments.
+        parts = 2 if po["quantity"] % 2 == 0 and self.random.random() < 0.25 else 1
+        if self.random.random() < 0.02:
+            parts_delivered = parts - 1  # the last shipment never came
+        else:
+            parts_delivered = parts
+        size = po["quantity"] // parts
+        for part in range(parts_delivered):
+            arrived = self.arrival(due, habits["late"])
+            rejected = self.rejected_units(size, habits["reject"])
+            self.add_receipt(po, arrived, size, rejected)
+            accepted = size - rejected
+            if accepted == 0:
+                continue
+            billed, cents = accepted, po_cents
+            if error == "PRICE":
+                # From too small to notice up to 8%.
+                cents = max(po_cents + 1, round(po_cents * self.random.uniform(1.002, 1.08)))
+            elif error == "QUANTITY" and part == 0:
+                billed += max(1, round(size * self.random.uniform(0.02, 0.2)))
+            billed_on = arrived + timedelta(days=self.random.randint(0, 10))
+            number = self.add_invoice(po, billed_on, billed, cents)
+            if error == "DUPLICATE" and part == 0:
+                # Half of the repeats reuse the number in another format.
+                again = number.replace("-", "") if self.random.random() < 0.5 else None
+                later = billed_on + timedelta(days=self.random.randint(3, 25))
+                self.add_invoice(po, later, billed, cents, again)
+
+    def arrival(self, due, late_chance):
+        if self.random.random() < late_chance:
+            return due + timedelta(days=self.random.randint(1, 21))
+        return due - timedelta(days=self.random.randint(0, 5))
+
+    def rejected_units(self, size, reject_rate):
+        """Most shipments are clean; bad ones lose several units at once."""
+        if self.random.random() < 0.2:
+            return min(size, round(size * reject_rate * 5))
+        return 0
+
+    def add_receipt(self, po, arrived, quantity, rejected):
+        rows = self.tables["receipts"]
+        rows.append({"receipt_id": f"R{len(rows) + 1:06d}", "po_line_id": po["po_line_id"],
+                     "receipt_date": arrived.isoformat(), "quantity": quantity,
+                     "rejected": rejected})
+
+    def add_invoice(self, po, dated, quantity, cents, number=None):
+        rows = self.tables["invoices"]
+        number = number or f"INV-{len(rows) + 1:06d}"
+        rows.append({"invoice_id": f"V{len(rows) + 1:06d}", "invoice_number": number,
+                     "po_line_id": po["po_line_id"], "invoice_date": dated.isoformat(),
+                     "quantity": quantity, "unit_price": dollars(cents)})
+        return number
 
     # ---- names as buyers really type them --------------------------------
 
