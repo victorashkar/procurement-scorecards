@@ -33,6 +33,12 @@ class GeneratorTests(unittest.TestCase):
         for planted in tables["true_exceptions"]:
             self.assertIn(planted["po_line_id"], billed)
 
+    def test_a_po_number_has_one_supplier_and_date(self):
+        seen = {}
+        for row in Generator(300).build()["po_lines"]:
+            facts = (row["supplier_name"], row["order_date"])
+            self.assertEqual(seen.setdefault(row["po_number"], facts), facts)
+
     def test_too_many_suppliers_is_refused(self):
         with self.assertRaises(ValueError):
             Generator(10, suppliers=1000).build()

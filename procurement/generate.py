@@ -119,6 +119,7 @@ class Generator:
     # ---- purchase orders -------------------------------------------------
 
     def make_po_lines(self):
+        """One line per PO, so a PO never mixes suppliers or dates."""
         names = {row["supplier_id"]: row["name"] for row in self.tables["suppliers"]}
         items = [item for item in self.tables["items"] if self.sellers(item)]
         # A few items are bought far more often than the rest.
@@ -135,7 +136,7 @@ class Generator:
             else:
                 typed = self.typed_name(names[supplier_id])
             rows.append({
-                "po_line_id": line, "po_number": f"PO{number // 3 + 1:06d}",
+                "po_line_id": line, "po_number": f"PO{number:06d}",
                 "order_date": ordered.isoformat(), "supplier_name": typed,
                 "item_id": item["item_id"],
                 "quantity": self.random.choice([10, 25, 50, 100, 250, 500, 1000]),
