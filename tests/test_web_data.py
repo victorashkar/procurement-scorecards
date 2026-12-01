@@ -16,6 +16,7 @@ class EmptyTests(WebTestCase):
 
     def test_asks_for_data_first(self):
         self.assertIn("No data is loaded yet", self.page("/data"))
+        self.assertEqual(self.client.get("/").location, "/data")
 
     def test_sample_is_loaded_and_called_synthetic(self):
         response = self.client.post("/data/sample", data={"lines": "80", "suppliers": "16",
@@ -40,6 +41,12 @@ class EmptyTests(WebTestCase):
         self.upload(suppliers=SUPPLIERS, items=ITEMS,
                     po_lines=PO_LINES + b"L2,PO1,2025-13-05,ACME,I1,10,2.50,2025-02-01\n")
         self.assertIn("order_date: not a date", self.page("/data"))
+
+    def test_no_usable_order_line_leads_back_to_the_reasons(self):
+        self.upload(suppliers=SUPPLIERS, items=ITEMS, po_lines=PO_LINES.replace(b"I1", b"I7"))
+        response = self.client.get("/", follow_redirects=True)
+        self.assertIn("no usable PO line", response.text)
+        self.assertIn("I7", response.text)
 
     def test_nothing_chosen(self):
         self.assertIn("Choose the CSV files", self.client.post("/data/upload").text)

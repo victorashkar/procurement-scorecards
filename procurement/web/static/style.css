@@ -22,3 +22,10 @@ button { margin-top: 8px; border: 0; border-radius: 4px; background: var(--accen
 .chart a text { fill: var(--accent); }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 8px 0 0; font-size: 13px; }
 .legend span { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 2px; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin: 8px 0 20px; }
+.filters label { margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 0 0 12px; }
+.facts div { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
+.facts dt { color: var(--muted); font-size: 13px; }
+.facts dd { margin: 0; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.hint { color: var(--muted); font-size: 13.5px; max-width: 75ch; }

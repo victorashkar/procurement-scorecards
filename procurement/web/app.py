@@ -8,7 +8,7 @@ from flask import Flask, abort, current_app, g, redirect, render_template, reque
 from procurement import db, workspace
 from procurement.parsing import format_money
 from procurement.report import percent
-from procurement.web import data_pages
+from procurement.web import data_pages, overview_pages
 from procurement.web.inputs import InputError
 
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -20,7 +20,8 @@ def create_app(db_path="workspace.db"):
     app = Flask(__name__)
     app.config["DB_PATH"] = Path(db_path)
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
-    app.register_blueprint(data_pages.pages)
+    for module in (overview_pages, data_pages):
+        app.register_blueprint(module.pages)
     app.add_template_filter(format_money, "money")
     app.add_template_filter(percent, "percent")
     app.before_request(refuse_other_sites)
@@ -43,7 +44,8 @@ def refuse_other_sites():
 def open_database():
     path = current_app.config["DB_PATH"]
     g.conn = db.connect(path) if path.exists() else None
-    if g.conn is None and request.endpoint and request.endpoint not in OPEN_PAGES:
+    has_orders = g.conn is not None and db.period(g.conn) is not None
+    if not has_orders and request.endpoint and request.endpoint not in OPEN_PAGES:
         return redirect(url_for("data.show"))
     return None
 

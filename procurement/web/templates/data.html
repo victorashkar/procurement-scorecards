@@ -4,6 +4,9 @@
 <h1>Data</h1>
 {% if not source %}
 <p class="notice">No data is loaded yet. Load the sample or your own CSV files.</p>
+{% elif not (tables | selectattr(0, "equalto", "po_lines") | first)[1] %}
+<p class="error" role="alert">The files hold no usable PO line, so there is nothing to show on the
+  other pages. The refused rows below say why.</p>
 {% endif %}
 
 <section class="columns">

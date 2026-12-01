@@ -23,3 +23,9 @@ def connect(path, must_exist=True):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def period(conn):
+    """First and last order date, or None when there are no orders."""
+    first, last = conn.execute("SELECT min(order_date), max(order_date) FROM po_lines").fetchone()
+    return (first, last) if first else None

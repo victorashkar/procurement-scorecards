@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<form class="filters">{% include "_period.html" %}<button>Show</button></form>
+<dl class="facts">
+  {% for name, value in facts %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+<p class="hint">Orders are counted by order date, scorecards by promised date. Billing problems
+  cover every bill in the data.</p>
+<h2>Ordered per month</h2>
+{{ month_chart }}
+<h2>Ordered per category</h2>
+{{ category_chart }}
+{% endblock %}
