@@ -1,0 +1,209 @@
+"""Make synthetic purchasing data. Nothing here comes from a real company.
+
+The same seed always gives the same files. The generator also writes answer
+keys (true_*.csv). The analysis code never reads them; only benchmark.py does,
+to count how often the analysis is right.
+"""
+
+import csv
+import random
+from datetime import date, timedelta
+from pathlib import Path
+
+START = date(2024, 1, 1)
+DAYS = 730
+
+CATEGORIES = {
+    "Metals": ["Steel bar", "Aluminium sheet", "Copper rod", "Brass plate", "Steel tube"],
+    "Fasteners": ["Hex bolt", "Lock nut", "Wood screw", "Rivet", "Washer"],
+    "Electronics": ["Relay", "Sensor", "Power supply", "Control board", "Connector"],
+    "Packaging": ["Carton", "Pallet wrap", "Foam insert", "Label roll", "Wood pallet"],
+    "Chemicals": ["Cleaning solvent", "Epoxy resin", "Lubricant", "Paint", "Adhesive"],
+    "Safety": ["Work gloves", "Hard hat", "Safety glasses", "Ear plugs", "Hi-vis vest"],
+    "Office": ["Copy paper", "Toner", "Pens", "Notebook", "Desk lamp"],
+    "Facilities": ["LED tube", "Air filter", "Floor mat", "Door lock", "Cable reel"],
+}
+FIRST_WORDS = ["Harbor", "Summit", "Northern", "Keystone", "Delta", "Pioneer", "Atlas",
+               "Evergreen", "Granite", "Lakeside", "Meridian", "Redwood", "Sterling",
+               "United", "Vanguard", "Western"]
+SECOND_WORDS = ["Industrial", "Manufacturing", "Supply", "International", "Products",
+                "Technologies", "Trading", "Materials"]
+SUFFIXES = ["Inc", "LLC", "Ltd", "Corp", "Co"]
+COUNTRIES = ["US", "US", "US", "MX", "CA", "CN", "DE"]
+
+
+class Generator:
+    def __init__(self, po_lines=5000, suppliers=60, seed=7):
+        self.random = random.Random(seed)
+        self.po_count = po_lines
+        self.supplier_count = suppliers
+        # table name -> list of row dictionaries, filled in step by step
+        self.tables = {}
+
+    def build(self):
+        self.make_items()
+        self.make_suppliers()
+        self.make_contracts()
+        self.make_po_lines()
+        return self.tables
+
+    # ---- master data -----------------------------------------------------
+
+    def make_items(self):
+        self.base_price = {}  # item_id -> market price in cents
+        rows = []
+        for category, descriptions in CATEGORIES.items():
+            for description in descriptions:
+                item_id = f"I{len(rows) + 1:03d}"
+                rows.append({"item_id": item_id, "description": description,
+                             "category": category})
+                self.base_price[item_id] = self.random.randint(80, 9000)
+        self.tables["items"] = rows
+
+    def make_suppliers(self):
+        """Each supplier gets a hidden personality that drives its records."""
+        pairs = [(a, b) for a in FIRST_WORDS for b in SECOND_WORDS]
+        if self.supplier_count > len(pairs):
+            raise ValueError(f"at most {len(pairs)} suppliers")
+        self.random.shuffle(pairs)
+        categories = list(CATEGORIES)
+        self.personality = {}
+        rows = []
+        for number in range(self.supplier_count):
+            supplier_id = f"S{number + 1:03d}"
+            first, second = pairs[number]
+            rows.append({
+                "supplier_id": supplier_id,
+                "name": f"{first} {second} {self.random.choice(SUFFIXES)}",
+                "country": self.random.choice(COUNTRIES),
+                "payment_days": self.random.choice([15, 30, 30, 45, 60]),
+            })
+            self.personality[supplier_id] = {
+                "category": categories[number % len(categories)],
+                "late": self.random.choice([0.02, 0.05, 0.08, 0.15, 0.30]),
+                "reject": self.random.choice([0.001, 0.005, 0.01, 0.03, 0.06]),
+                "price": self.random.uniform(0.92, 1.12),
+                "billing": self.random.choice([0.01, 0.03, 0.06, 0.12]),
+            }
+        self.tables["suppliers"] = rows
+
+    def sellers(self, item):
+        """Suppliers that work in this item's category."""
+        return [s for s, p in self.personality.items() if p["category"] == item["category"]]
+
+    def make_contracts(self):
+        """About 60% of items have one contracted supplier for the two years."""
+        rows = []
+        self.contract_for = {}  # item_id -> (supplier_id, cents)
+        for item in self.tables["items"]:
+            sellers = self.sellers(item)
+            if not sellers or self.random.random() > 0.6:
+                continue
+            supplier_id = self.random.choice(sellers)
+            cents = self.price_from(supplier_id, item["item_id"], discount=0.95)
+            self.contract_for[item["item_id"]] = (supplier_id, cents)
+            rows.append({
+                "contract_id": f"C{len(rows) + 1:03d}", "supplier_id": supplier_id,
+                "item_id": item["item_id"], "unit_price": dollars(cents),
+                "start_date": START.isoformat(),
+                "end_date": (START + timedelta(days=DAYS)).isoformat(),
+            })
+        self.tables["contracts"] = rows
+
+    def price_from(self, supplier_id, item_id, discount=1.0):
+        cents = self.base_price[item_id] * self.personality[supplier_id]["price"] * discount
+        return max(1, round(cents))
+
+    # ---- purchase orders -------------------------------------------------
+
+    def make_po_lines(self):
+        names = {row["supplier_id"]: row["name"] for row in self.tables["suppliers"]}
+        items = [item for item in self.tables["items"] if self.sellers(item)]
+        # A few items are bought far more often than the rest.
+        weights = [1 / (rank + 1) for rank in range(len(items))]
+        self.random.shuffle(weights)
+        rows, truth = [], []
+        for number in range(1, self.po_count + 1):
+            item = self.random.choices(items, weights)[0]
+            supplier_id, cents = self.choose_supplier(item)
+            ordered = START + timedelta(days=self.random.randrange(DAYS - 60))
+            line = f"L{number:06d}"
+            if self.random.random() < 0.02:
+                typed, supplier_id = self.unknown_vendor(), ""
+            else:
+                typed = self.typed_name(names[supplier_id])
+            rows.append({
+                "po_line_id": line, "po_number": f"PO{number // 3 + 1:06d}",
+                "order_date": ordered.isoformat(), "supplier_name": typed,
+                "item_id": item["item_id"],
+                "quantity": self.random.choice([10, 25, 50, 100, 250, 500, 1000]),
+                "unit_price": dollars(cents),
+                "promised_date": (ordered + timedelta(days=self.random.randint(7, 45))).isoformat(),
+            })
+            truth.append({"po_line_id": line, "supplier_id": supplier_id})
+        self.tables["po_lines"] = rows
+        self.tables["true_suppliers"] = truth
+
+    def choose_supplier(self, item):
+        """80% of buyers follow the contract; the rest buy elsewhere."""
+        contract = self.contract_for.get(item["item_id"])
+        if contract and self.random.random() < 0.8:
+            supplier_id, cents = contract
+            if self.random.random() < 0.1:  # price creep above the contract
+                cents = round(cents * self.random.uniform(1.01, 1.08))
+            return supplier_id, cents
+        supplier_id = self.random.choice(self.sellers(item))
+        cents = self.price_from(supplier_id, item["item_id"])
+        return supplier_id, max(1, round(cents * self.random.uniform(0.97, 1.05)))
+
+    # ---- names as buyers really type them --------------------------------
+
+    def typed_name(self, name):
+        style = self.random.random()
+        if style < 0.45:
+            return name
+        if style < 0.60:
+            return name.upper()
+        if style < 0.75:  # legal suffix left off
+            return name.rsplit(" ", 1)[0]
+        if style < 0.85:  # abbreviation
+            for word, short in (("Manufacturing", "Mfg"), ("International", "Intl"),
+                                ("Industrial", "Ind."), ("Technologies", "Tech")):
+                name = name.replace(word, short)
+            return name
+        if style < 0.93:  # legal suffix changed and a comma added
+            return name.rsplit(" ", 1)[0] + ", " + self.random.choice(SUFFIXES) + "."
+        return self.typo(name)
+
+    def typo(self, name):
+        """Drop, double or swap one letter."""
+        at = self.random.randrange(1, len(name) - 2)
+        kind = self.random.choice(["drop", "double", "swap"])
+        if kind == "drop":
+            return name[:at] + name[at + 1:]
+        if kind == "double":
+            return name[:at] + name[at] + name[at:]
+        return name[:at] + name[at + 1] + name[at] + name[at + 2:]
+
+    def unknown_vendor(self):
+        """A vendor that is not in the supplier master list at all."""
+        first = self.random.choice(["Corner", "Quick", "Metro", "Harbour View", "Summit Peak"])
+        second = self.random.choice(["Hardware", "Office Shop", "Supply Depot", "Trading Post"])
+        return f"{first} {second}"
+
+
+def dollars(cents):
+    return f"{cents / 100:.2f}"
+
+
+def write_csvs(tables, folder):
+    """One CSV file per table."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, rows in tables.items():
+        if not rows:
+            continue
+        with open(folder / f"{name}.csv", "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
