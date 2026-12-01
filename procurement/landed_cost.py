@@ -5,6 +5,7 @@ ordering work, rejects and payment terms can change which quote is cheapest.
 Estimates are in US dollars per year, as floats (they are not ledger entries).
 """
 
+import math
 from collections import namedtuple
 
 # breaks: list of (from_qty, price in the quote's currency), lowest qty first.
@@ -57,3 +58,60 @@ def cost_at(quote, annual_qty, order_qty, reject_rate=0.0, assume=DEFAULTS):
     total = goods + freight + duty + ordering + holding + rejects + terms
     return Cost(order_qty, goods, freight, duty, ordering, holding, rejects, terms,
                 total, total / annual_qty)
+
+
+def best_cost(quote, annual_qty, reject_rate=0.0, assume=DEFAULTS):
+    """The cheapest order size the quote allows, and its landed cost.
+
+    Big orders save freight and reach lower prices but tie money up in stock.
+    Inside one price tier the total is U-shaped, with its bottom at the economic
+    order quantity (EOQ). So only a few sizes per tier can be the cheapest: the
+    allowed sizes just below and above the EOQ, or the ends of the tier.
+    """
+    costs = [cost_at(quote, annual_qty, qty, reject_rate, assume)
+             for qty in candidate_sizes(quote, annual_qty, assume)]
+    if not costs:
+        raise ValueError(f"{quote.quote_id} has no order size we can buy")
+    return min(costs, key=lambda cost: (cost.total, cost.order_qty))
+
+
+def candidate_sizes(quote, annual_qty, assume=DEFAULTS):
+    """Order sizes that could be the cheapest."""
+    smallest, largest = size_limits(quote, annual_qty)
+    sizes = set()
+    for index, (from_qty, price) in enumerate(quote.breaks):
+        low = round_up(max(smallest, from_qty), quote.multiple)
+        high = largest
+        if index + 1 < len(quote.breaks):
+            high = min(high, round_down(quote.breaks[index + 1][0] - 1, quote.multiple))
+        if low > high:
+            continue
+        eoq = economic_order_qty(quote, annual_qty, price, assume)
+        for size in (round_down(eoq, quote.multiple), round_up(eoq, quote.multiple)):
+            sizes.add(min(high, max(low, size)))
+    return sorted(sizes)
+
+
+def size_limits(quote, annual_qty):
+    """Smallest and largest order: at most a year of stock, unless the minimum
+    order is bigger than that."""
+    first_break = quote.breaks[0][0]
+    smallest = round_up(max(quote.min_qty, first_break), quote.multiple)
+    return smallest, max(smallest, round_down(annual_qty, quote.multiple))
+
+
+def economic_order_qty(quote, annual_qty, price, assume):
+    """The size where cost per order and cost of holding stock balance."""
+    per_order = quote.freight_order * quote.fx + assume.order_cost
+    hold_one = price * quote.fx * (1 + quote.duty_rate) * assume.carrying_rate
+    if hold_one == 0:
+        return annual_qty
+    return math.sqrt(2 * annual_qty * per_order / hold_one)
+
+
+def round_up(qty, multiple):
+    return math.ceil(qty / multiple) * multiple
+
+
+def round_down(qty, multiple):
+    return math.floor(qty / multiple) * multiple
