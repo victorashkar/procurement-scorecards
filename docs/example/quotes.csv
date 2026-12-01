@@ -1,0 +1,3 @@
+quote_id,rfq_id,supplier_id,currency,min_order_qty,order_multiple,freight_per_order,freight_per_unit,duty_rate,lead_time_days,payment_days
+Q1,RFQ1,S1,USD,300,300,0.00,0.50,0,0,0
+Q2,RFQ1,S2,EUR,300,300,60.00,0.40,5%,73,73

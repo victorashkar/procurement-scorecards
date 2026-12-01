@@ -1,0 +1,1 @@
+synthetic worked example, written by hand for docs/WORKED_EXAMPLE.md. No real company.

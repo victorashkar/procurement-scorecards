@@ -1,0 +1,6 @@
+po_line_id,po_number,order_date,supplier_name,item_id,quantity,unit_price,promised_date
+L1,PO1,2025-01-06,Alpha Parts Inc,I1,100,10.00,2025-01-31
+L2,PO2,2025-02-03,ALPHA PARTS,I1,100,10.10,2025-02-28
+L3,PO3,2025-03-03,"Alpha Parts, Inc.",I1,100,10.10,2025-03-31
+L4,PO4,2025-04-01,Alpha Parts Inc,I1,100,10.00,2025-04-30
+L5,PO5,2025-05-01,Beta Supply LLC,I1,100,11.00,2025-05-30
