@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Whole pipeline on synthetic data
+        run: |
+          python -m procurement generate --lines 2000
+          python -m procurement load
+          python -m procurement report
+          python -m procurement quotes RFQ001
+      - name: Quick benchmark
+        run: python benchmark.py --quick
