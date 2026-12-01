@@ -23,5 +23,16 @@ jobs:
           python -m procurement load
           python -m procurement report
           python -m procurement quotes RFQ001
+      - name: Web app answers on every page
+        run: |
+          python -m procurement serve --port 8000 &
+          curl -sSf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8000/data
+          curl -sSf -o /dev/null -X POST -d "lines=500&suppliers=16" http://127.0.0.1:8000/data/sample
+          curl -sSf http://127.0.0.1:8000/ | grep -q "synthetic data"
+          for page in spend/ spend/change suppliers/ suppliers/S001 suppliers/methods quotes/ \
+                      quotes/RFQ001 invoices/ invoices/L000001 names/ spend/spend.csv; do
+            echo "$page"
+            curl -sSf -o /dev/null "http://127.0.0.1:8000/$page"
+          done
       - name: Quick benchmark
         run: python benchmark.py --quick
