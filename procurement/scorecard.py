@@ -46,16 +46,22 @@ FROM due LEFT JOIN received USING (po_line_id)
 GROUP BY due.supplier_id
 """
 
-# Money spent compared with what the same lines cost at contract price.
+# Money spent compared with what the same lines cost at contract price. Where two
+# contracts of the supplier overlap, the cheaper one is what we are entitled to.
 PRICE_SQL = """
-SELECT p.supplier_id,
-       1.0 * sum(p.quantity * p.unit_price_cents)
-           / sum(p.quantity * c.unit_price_cents) - 1.0 AS over_contract
-FROM po_lines p
-JOIN contracts c ON c.supplier_id = p.supplier_id AND c.item_id = p.item_id
-                AND p.order_date BETWEEN c.start_date AND c.end_date
-WHERE p.promised_date BETWEEN :start AND :end
-GROUP BY p.supplier_id
+WITH priced AS (
+    SELECT p.supplier_id, p.quantity, p.unit_price_cents,
+           min(c.unit_price_cents) AS contract_cents
+    FROM po_lines p
+    JOIN contracts c ON c.supplier_id = p.supplier_id AND c.item_id = p.item_id
+                    AND p.order_date BETWEEN c.start_date AND c.end_date
+    WHERE p.promised_date BETWEEN :start AND :end
+    GROUP BY p.po_line_id
+)
+SELECT supplier_id,
+       1.0 * sum(quantity * unit_price_cents) / sum(quantity * contract_cents) - 1.0
+           AS over_contract
+FROM priced GROUP BY supplier_id
 """
 
 BILLED_SQL = """
@@ -162,7 +168,7 @@ DueLine = namedtuple("DueLine", "po_line_id item promised last_date ordered rece
 
 DUE_LINES_SQL = """
 SELECT p.po_line_id, i.description, p.promised_date, r.last_date, p.quantity,
-       coalesce(r.quantity, 0), coalesce(r.rejected, 0), p.unit_price_cents, c.unit_price_cents
+       coalesce(r.quantity, 0), coalesce(r.rejected, 0), p.unit_price_cents, min(c.unit_price_cents)
 FROM po_lines p
 JOIN items i USING (item_id)
 LEFT JOIN (SELECT po_line_id, sum(quantity) AS quantity, sum(rejected) AS rejected,

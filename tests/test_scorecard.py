@@ -65,6 +65,19 @@ class MeasureTests(unittest.TestCase):
         add_po(self.conn, "L2", price=9999, ordered="2025-07-15", promised="2025-08-01")
         self.assertAlmostEqual(self.metrics()["price"], 0.05)
 
+    def test_two_live_contracts_compare_each_line_once_with_the_cheaper(self):
+        add_contract(self.conn, "C1", price=1000)
+        add_contract(self.conn, "C2", price=800, start="2025-03-01")
+        add_po(self.conn, "L1", price=1000, ordered="2025-01-05")
+        add_po(self.conn, "L2", price=1000, ordered="2025-04-01", promised="2025-04-20")
+        # Paid 200,000 for what the contracts price at 100,000 + 80,000.
+        self.assertAlmostEqual(self.metrics()["price"], 200 / 180 - 1)
+
+    def test_contract_at_no_charge_gives_no_price_metric(self):
+        add_contract(self.conn, "C1", price=0)
+        add_po(self.conn, "L1")
+        self.assertIsNone(self.metrics()["price"])
+
     def test_no_contract_gives_no_price_metric(self):
         add_po(self.conn, "L1")
         self.assertIsNone(self.metrics()["price"])
