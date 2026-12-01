@@ -11,6 +11,7 @@
   <label>Lines needed for a grade <input type="number" name="min_lines" value="{{ min_lines }}" min="1"></label>
   <button>Show</button>
   <a href="{{ url_for('suppliers.export', **links) }}">Download CSV</a>
+  <a href="{{ url_for('suppliers.methods', **links) }}">Compare with the cost ratio</a>
 </form>
 <p class="hint">Weights need not add up to 100; they are compared with each other. A supplier with fewer lines
   than needed is shown as NR (not rated). Click a supplier to see how its score was made.</p>

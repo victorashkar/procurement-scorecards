@@ -2,10 +2,10 @@
 
 from flask import Blueprint, abort, g, render_template, request
 
-from procurement import db, matching, scorecard
+from procurement import cost_ratio, db, matching, scorecard
 from procurement.web import charts
 from procurement.web.export import csv_file
-from procurement.web.inputs import InputError, period, whole_number
+from procurement.web.inputs import InputError, number, period, whole_number
 
 pages = Blueprint("suppliers", __name__, url_prefix="/suppliers")
 
@@ -56,6 +56,29 @@ def export():
                       None if card.score is None else round(card.score, 1), card.grade,
                       *(None if card.metrics[name] is None else round(card.metrics[name], 6)
                         for name in METRIC_NAMES)) for card in cards])
+
+
+@pages.get("/methods")
+def methods():
+    """The weighted score next to the cost ratio, for suppliers with a grade."""
+    chosen, rules, minimum, problems, cards = asked_cards()
+    defaults = cost_ratio.DEFAULTS
+    costs = cost_ratio.EventCosts(
+        number(request.args, "late_line", "Cost of a late line", defaults.late_line, 0, 100_000),
+        number(request.args, "bad_invoice", "Cost of a wrong invoice", defaults.bad_invoice,
+               0, 100_000),
+        number(request.args, "reject_share", "Share lost per rejected unit",
+               defaults.reject_share, 0, 10))
+    scores = {card.supplier_id: card for card in cards if card.grade != "NR"}
+    ratings = [rating for rating in cost_ratio.rate(g.conn, *chosen, problems, costs)
+               if rating.supplier_id in scores and rating.spi is not None]
+    by_cost = [rating.supplier_id for rating in ratings]
+    by_score = [supplier_id for supplier_id in scores if supplier_id in by_cost]
+    return render_template(
+        "methods.html", period=chosen, costs=costs, ratings=ratings, scores=scores,
+        score_ranks=cost_ratio.ranks(by_score), cost_ranks=cost_ratio.ranks(by_cost),
+        agreement=cost_ratio.rank_agreement(by_score, by_cost),
+        links={**link_values(chosen, rules), "min_lines": minimum})
 
 
 @pages.get("/<supplier_id>")

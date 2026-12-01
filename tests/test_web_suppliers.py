@@ -40,6 +40,24 @@ class SupplierPageTests(SampleTestCase):
         self.assertIn("1000 lines are needed",
                       self.page(f"/suppliers/{supplier_id}?min_lines=1000"))
 
+    def test_methods_rank_the_same_suppliers(self):
+        text = self.page("/suppliers/methods")
+        rated = [row for row in self.exported() if row["grade"] != "NR"]
+        self.assertIn("Rank agreement", text)
+        for row in rated:
+            self.assertIn(f"/suppliers/{row['supplier_id']}?", text)
+
+    def test_free_mistakes_give_everyone_an_index_of_one(self):
+        text = self.page("/suppliers/methods?late_line=0&bad_invoice=0&reject_share=0")
+        self.assertEqual(set(re.findall(r"<td class=\"number spi\">([\d.]+)</td>", text)), {"1.0000"})
+
+    def test_methods_without_rated_suppliers(self):
+        self.assertIn("No supplier has a grade", self.page("/suppliers/methods?min_lines=1000"))
+
+    def test_wrong_costs_are_explained(self):
+        for text in ("cheap", "nan", "-1"):
+            self.page(f"/suppliers/methods?late_line={text}", status=400)
+
     def test_wrong_weights_are_explained(self):
         self.assertIn("Weight of Fill must be a whole number",
                       self.page("/suppliers/?weight_fill=x", status=400))

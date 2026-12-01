@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Two rating methods{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('suppliers.show', **links) }}">Supplier scorecards</a></p>
+<h1>Weighted points and cost ratio</h1>
+<form class="filters">
+  {% include "_period.html" %}
+  <label>Cost of a late line ($) <input name="late_line" value="{{ costs.late_line }}"></label>
+  <label>Cost of a wrong invoice ($) <input name="bad_invoice" value="{{ costs.bad_invoice }}"></label>
+  <label>Share of price lost per rejected unit <input name="reject_share" value="{{ costs.reject_share }}"></label>
+  {% for name, value in links.items() if name not in ("start", "end") %}
+  <input type="hidden" name="{{ name }}" value="{{ value }}">
+  {% endfor %}
+  <button>Compare</button>
+</form>
+<p class="hint">SPI = (purchases + cost of mistakes) / purchases. 1.00 is best; 1.04 means each dollar bought costs $1.04.</p>
+{% if ratings %}
+<p>{% if agreement is not none %}Rank agreement (Spearman): <strong>{{ "%.2f" | format(agreement) }}</strong>.
+  1 means both methods give the same order, 0 no relation.{% endif %}</p>
+<table>
+  <thead><tr><th>Supplier</th><th class="number">Purchases</th><th class="number">Late</th><th class="number">Invoices</th>
+    <th class="number">Rejects</th><th class="number">SPI</th><th class="number">SPI rank</th>
+    <th class="number">Score</th><th class="number">Score rank</th><th class="number">Places apart</th></tr></thead>
+  <tbody>
+  {% for rating in ratings %}
+  {% set id = rating.supplier_id %}
+    <tr>
+      <td><a href="{{ url_for('suppliers.detail', supplier_id=id, **links) }}">{{ rating.name }}</a></td>
+      <td class="number">{{ "${:,.0f}".format(rating.purchases) }}</td>
+      <td class="number">{{ "${:,.0f}".format(rating.late_cost) }}</td>
+      <td class="number">{{ "${:,.0f}".format(rating.invoice_cost) }}</td>
+      <td class="number">{{ "${:,.0f}".format(rating.reject_cost) }}</td>
+      <td class="number spi">{{ "%.4f" | format(rating.spi) }}</td>
+      <td class="number">{{ cost_ranks[id] }}</td>
+      <td class="number">{{ "%.1f" | format(scores[id].score) }}</td>
+      <td class="number">{{ score_ranks[id] }}</td>
+      <td class="number">{{ (cost_ranks[id] - score_ranks[id]) | abs }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="notice">No supplier has a grade in this period, so there is nothing to compare.</p>
+{% endif %}
+<h2>When each is right</h2>
+<ul>
+  <li>Weighted points suit a regular review: every supplier is judged by the same targets, and a contract price
+    overrun counts. The weights are an opinion.</li>
+  <li>The cost ratio suits a money decision, such as whether a cheaper supplier is still cheaper after its mistakes.
+    It needs real costs per mistake, and it is hard on suppliers of small orders, because a late small order costs the
+    same time as a late big one.</li>
+  <li>A large gap in places is a reason to look at the supplier, not proof that one method is wrong.</li>
+</ul>
+{% endblock %}

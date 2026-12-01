@@ -24,6 +24,20 @@ def whole_number(values, name, label, default, low, high):
     return number
 
 
+def number(values, name, label, default, low, high):
+    """A decimal number; a percentage such as 8% is read as 0.08."""
+    text = values.get(name, "").strip().replace(",", "").replace("$", "")
+    if not text:
+        return default
+    try:
+        value = float(text[:-1]) / 100 if text.endswith("%") else float(text)
+    except ValueError:
+        raise InputError(f"{label} must be a number, not {text!r}.") from None
+    if not low <= value <= high:  # also refuses "nan"
+        raise InputError(f"{label} must be between {low:g} and {high:g}, not {text}.")
+    return value
+
+
 def period(values, default):
     """The start and end date, both included."""
     dates = []
