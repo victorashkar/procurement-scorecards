@@ -322,9 +322,19 @@ class Generator:
         usd_cents = self.price_from(supplier["supplier_id"], item["item_id"])
         if overseas:
             usd_cents = max(1, round(usd_cents * 0.85))  # cheaper on paper
+        duty = self.random.choice(["0.025", "0.05", "0.075"]) if abroad else "0"
+        freight_order = self.random.randint(5000, 60000) * (4 if overseas else 1)
+        freight_unit = usd_cents * self.random.uniform(0.005, 0.03)
+        # Home suppliers hand over at their dock; most others quote FOB and pay
+        # nothing past the port. A few deliver duty paid: freight and duty are then
+        # in the price and the buyer pays neither.
+        incoterm = "FCA" if not abroad else "DDP" if self.random.random() < 0.15 else "FOB"
+        if incoterm == "DDP":
+            usd_cents = round((usd_cents + freight_unit) * (1 + float(duty)))
+            freight_order = freight_unit = 0
 
         def local(cents):
-            return dollars(max(1, round(cents / self.usd_per[currency])))
+            return dollars(max(1, round(cents / self.usd_per[currency])) if cents else 0)
 
         quote_id = f"Q{len(self.tables['quotes']) + 1:04d}"
         self.tables["quotes"].append({
@@ -332,15 +342,16 @@ class Generator:
             "supplier_id": supplier["supplier_id"], "currency": currency,
             "min_order_qty": self.random.choice([1, 50, 100, 500]),
             "order_multiple": self.random.choice([1, 10, 25]),
-            "freight_per_order": local(self.random.randint(5000, 60000) * (4 if overseas else 1)),
-            "freight_per_unit": local(usd_cents * self.random.uniform(0.005, 0.03)),
-            "duty_rate": self.random.choice(["0.025", "0.05", "0.075"]) if abroad else "0",
+            "freight_per_order": local(freight_order),
+            "freight_per_unit": local(freight_unit),
+            "duty_rate": duty,
             "lead_time_days": self.random.randint(*((35, 70) if overseas else (5, 25))),
             "payment_days": supplier["payment_days"],
             # Some home suppliers with 30 days or more offer 2% for paying within 10.
             **({"discount_rate": "0.02", "discount_days": 10}
                if not abroad and supplier["payment_days"] >= 30 and self.random.random() < 0.3
                else {"discount_rate": "0", "discount_days": 0}),
+            "incoterm": incoterm,
         })
         for from_qty, factor in ((1, 1.0), (500, 0.96), (2000, 0.92)):
             self.tables["price_breaks"].append({

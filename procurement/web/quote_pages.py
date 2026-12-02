@@ -59,11 +59,14 @@ def detail(rfq_id):
     offers = quotes.compare(g.conn, rfq_id, scored, assume, annual)
     scores = {card.supplier_id: card.score for card in scored if card.grade != "NR"}
     best, cheapest = quotes.recommend(offers), quotes.lowest_list_price(offers)
+    quoted = {quote.quote_id: quote for quote in quotes.read_quotes(g.conn, rfq_id)}
+    names = {offer.quote_id: offer.name for offer in offers}
     return render_template(
         "rfq.html", rfq=rfq, annual=annual, assume=assume, price_weight=weight, offers=offers,
-        best=best, cheapest=cheapest, names={offer.quote_id: offer.name for offer in offers},
-        payment={quote.quote_id: quotes.payment_terms(quote, assume.capital_rate)
-                 for quote in quotes.read_quotes(g.conn, rfq_id)},
+        best=best, cheapest=cheapest, names=names,
+        quoted=quoted, payment_terms=quotes.payment_terms,
+        warnings=[(names[quote_id], text) for quote_id, quote in quoted.items()
+                  for text in landed_cost.incoterm_warnings(quote)],
         gap=quotes.cost_gap(cheapest.cost, best.cost) if best else [],
         values=award.best_value(offers, scores, weight),
         awards=award.compare(offers, scores, weight),

@@ -58,6 +58,11 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual([(bad.line, bad.reason) for bad in rejected],
                          [(4, "receipt_required: not yes or no: 'maybe'")])
 
+    def test_incoterm_is_checked_and_written_in_capitals(self):
+        self.assertEqual(loader.parse_incoterm(" ddp "), "DDP")
+        with self.assertRaisesRegex(ValueError, "not an Incoterms 2020 rule"):
+            loader.parse_incoterm("FOB Shanghai")
+
     def test_cannot_reject_more_than_was_received(self):
         self.write("po_lines.csv", PO_HEADER
                    + "L1,PO1,2025-01-05,ACME,I1,10,2.50,2025-02-01\n")

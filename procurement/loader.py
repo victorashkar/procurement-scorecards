@@ -9,6 +9,7 @@ import sqlite3
 from collections import namedtuple
 from pathlib import Path
 
+from procurement.landed_cost import INCOTERMS
 from procurement.parsing import (
     parse_count,
     parse_credit_quantity,
@@ -21,6 +22,14 @@ from procurement.parsing import (
 )
 
 Rejected = namedtuple("Rejected", "file line reason")
+
+def parse_incoterm(text):
+    """An Incoterms 2020 rule such as 'FOB' or 'ddp'."""
+    rule = text.strip().upper()
+    if rule not in INCOTERMS:
+        raise ValueError(f"not an Incoterms 2020 rule: {text!r}")
+    return rule
+
 
 # For each table: CSV column -> (database column, parser).
 # The order matters: a table must come after the tables it refers to.
@@ -93,6 +102,7 @@ TABLES = {
         "payment_days": ("payment_days", parse_count),
         "discount_rate": ("discount_rate", parse_rate),
         "discount_days": ("discount_days", parse_count),
+        "incoterm": ("incoterm", parse_incoterm),
     },
     "price_breaks": {
         "quote_id": ("quote_id", parse_text),
@@ -107,6 +117,7 @@ OPTIONAL = {
     ("items", "receipt_required"): "yes",
     ("quotes", "discount_rate"): "0",
     ("quotes", "discount_days"): "0",
+    ("quotes", "incoterm"): "FCA",
 }
 
 

@@ -90,6 +90,12 @@ average, and lead time means more is always under way. The order size is searche
 each price tier around the economic order quantity (EOQ), where ordering and holding
 cost balance.
 
+The Incoterm on a quote (Incoterms 2020) says which costs the price already holds.
+Under EXW, FCA, FAS and FOB the buyer pays the main carriage, so a quote without freight
+is pointed out. Under the C and D rules the seller pays it, so any freight listed is
+taken as extra delivery and also pointed out. Under DDP the seller pays import duty
+too, so no duty is added to the price and the stock is valued without it.
+
 Payment terms such as "2/10 net 30" offer 2% off for paying within 10 days instead of
 30. Skipping the discount means paying 2% to keep 98% of the money 20 days longer:
 0.02 / 0.98 x 365 / 20 = 37.2% a year, far above most companies' cost of money. The

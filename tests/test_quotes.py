@@ -20,10 +20,10 @@ class QuoteTests(unittest.TestCase):
         self.add("Q2", "S2", cents=1000, freight=5000, duty="0")
 
     def add(self, quote_id, supplier, cents, freight, duty, currency="USD", discount="0",
-            discount_days=0):
-        self.conn.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            discount_days=0, incoterm="FCA"):
+        self.conn.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (quote_id, "RFQ1", supplier, currency, 1, 1, freight, 0, duty, 10, 30,
-                           discount, discount_days))
+                           discount, discount_days, incoterm))
         self.conn.execute("INSERT INTO price_breaks VALUES (?, 1, ?)", (quote_id, cents))
 
     def test_lowest_price_is_not_the_lowest_landed_cost(self):
@@ -45,6 +45,12 @@ class QuoteTests(unittest.TestCase):
                          "2/10 net 30: pay early, skipping costs 37.2% a year")
         self.assertEqual(quotes.payment_terms(q3, 0.50),
                          "2/10 net 30: pay at net, skipping costs 37.2% a year")
+
+    def test_ddp_quote_is_read_without_duty(self):
+        self.add("Q3", "S1", cents=945, freight=0, duty="0.05", incoterm="DDP")
+        offers = {offer.quote_id: offer for offer in quotes.compare(self.conn, "RFQ1")}
+        self.assertEqual(offers["Q3"].cost.duty, 0)
+        self.assertGreater(offers["Q1"].cost.duty, 0)
 
     def test_gap_between_two_quotes_by_hand(self):
         q1, q2 = (landed_cost.cost_at(q, 1000, 100) for q in quotes.read_quotes(self.conn, "RFQ1"))

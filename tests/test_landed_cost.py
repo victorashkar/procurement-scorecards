@@ -51,6 +51,22 @@ class CostTests(unittest.TestCase):
         self.assertAlmostEqual(lc.cost_of_skipping(0.01, 10, 30), 0.1843, places=4)
         self.assertIsNone(lc.cost_of_skipping(0.02, 30, 30))
 
+    def test_ddp_price_is_not_charged_duty_again(self):
+        fob = quote(duty_rate=0.05, freight_unit=0.5, incoterm="FOB")
+        ddp = fob._replace(incoterm="DDP")
+        self.assertAlmostEqual(lc.cost_at(fob, 1000, 100).duty, 500)
+        self.assertEqual(lc.cost_at(ddp, 1000, 100).duty, 0)
+        # Stock is valued at what was paid for it, so DDP stock holds no duty either.
+        self.assertAlmostEqual(lc.cost_at(ddp, 1000, 100).holding, 50 * 10 * 0.2)
+        self.assertEqual(lc.incoterm_warnings(ddp._replace(freight_unit=0.0)), [])
+
+    def test_freight_that_does_not_fit_the_incoterm_is_pointed_out(self):
+        self.assertEqual(lc.incoterm_warnings(quote(incoterm="FOB")), [
+            "under FOB the buyer pays the main carriage, but the quote lists no freight"])
+        self.assertIn("extra delivery", lc.incoterm_warnings(quote(incoterm="CIF",
+                                                                  freight_order=20.0))[0])
+        self.assertEqual(lc.incoterm_warnings(quote(incoterm="DAP")), [])
+
     def test_price_breaks_start_at_their_quantity(self):
         q = quote(breaks=[(1, 10.0), (500, 9.0)])
         self.assertEqual([lc.price_at(q, n) for n in (1, 499, 500, 900)], [10, 10, 9, 9])

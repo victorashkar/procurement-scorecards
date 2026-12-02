@@ -36,6 +36,16 @@ class QuotePageTests(SampleTestCase):
         self.assertIn(": pay early", self.page(f"/quotes/{rfq_id}?capital_rate=0.08"))
         self.assertNotIn(": pay early", self.page(f"/quotes/{rfq_id}?capital_rate=0.9"))
 
+    def test_ddp_quote_pays_no_duty_and_odd_freight_is_pointed_out(self):
+        quote_id, rfq_id = self.conn.execute(
+            "SELECT quote_id, rfq_id FROM quotes WHERE incoterm = 'DDP'").fetchone()
+        row = next(r for r in self.exported(rfq_id) if r["quote_id"] == quote_id)
+        self.assertEqual(float(row["duty_usd"]), 0)
+        self.assertNotIn("Check these quotes", self.page(f"/quotes/{rfq_id}"))
+        self.conn.execute("UPDATE quotes SET incoterm = 'CIF' WHERE rfq_id = ?", (rfq_id,))
+        self.conn.commit()
+        self.assertIn("CIF includes the main carriage", self.page(f"/quotes/{rfq_id}"))
+
     def test_exported_parts_add_up(self):
         rows = self.exported("RFQ001")
         self.assertGreater(len(rows), 1)
@@ -47,7 +57,9 @@ class QuotePageTests(SampleTestCase):
         free = "?order_cost=0&carrying_rate=0&capital_rate=0&reject_cost_share=0"
         for row in self.exported("RFQ001", free):
             self.assertEqual({row[f"{part}_usd"] for part in
-                              ("ordering", "holding", "rejects", "terms")} - {"0.0", "-0.0"}, set())
+                              ("ordering", "holding", "rejects")} - {"0.0", "-0.0"}, set())
+            # Money costs nothing, so only an early-payment discount (2% here) is worth anything.
+            self.assertIn(round(float(row["terms_usd"]) / float(row["goods_usd"]), 4), (0, -0.02))
 
     def test_percent_input_is_read(self):
         self.assertEqual(self.exported("RFQ001", "?carrying_rate=30%25"),

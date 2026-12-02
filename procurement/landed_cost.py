@@ -12,12 +12,23 @@ from collections import namedtuple
 # All quote amounts are in the quote's currency; fx turns one unit of it to USD.
 # discount: share off the bill when paid within discount_days ("2/10 net 30"
 # is discount 0.02, discount_days 10, payment_days 30); 0 when none is offered.
+# incoterm: the Incoterms 2020 rule the price is quoted under.
 Quote = namedtuple(
     "Quote",
     "quote_id supplier_id fx min_qty multiple freight_order freight_unit "
-    "duty_rate lead_days payment_days breaks discount discount_days",
-    defaults=(0.0, 0),
+    "duty_rate lead_days payment_days breaks discount discount_days incoterm",
+    defaults=(0.0, 0, "FCA"),
 )
+
+# Incoterms 2020 rule -> (main carriage is in the price, import duty is in the price).
+# The freight on a quote is always what the buyer pays on top, so under a rule
+# with carriage in the price it can only be delivery after the port.
+INCOTERMS = {
+    "EXW": (False, False), "FCA": (False, False), "FAS": (False, False),
+    "FOB": (False, False), "CFR": (True, False), "CIF": (True, False),
+    "CPT": (True, False), "CIP": (True, False), "DAP": (True, False),
+    "DPU": (True, False), "DDP": (True, True),
+}
 
 # Company-wide assumptions. Change them in one place.
 Assumptions = namedtuple(
@@ -50,17 +61,36 @@ def cost_at(quote, annual_qty, order_qty, reject_rate=0.0, assume=DEFAULTS):
     unit_usd = price_at(quote, order_qty) * quote.fx
     goods = annual_qty * unit_usd
     freight = (orders * quote.freight_order + annual_qty * quote.freight_unit) * quote.fx
-    duty = goods * quote.duty_rate
+    duty = goods * buyer_duty_rate(quote)
     ordering = orders * assume.order_cost
     # Half an order sits in stock on average; more is always on its way to us.
     stock_units = order_qty / 2 + annual_qty * quote.lead_days / 365
-    holding = stock_units * unit_usd * (1 + quote.duty_rate) * assume.carrying_rate
+    holding = stock_units * unit_usd * (1 + buyer_duty_rate(quote)) * assume.carrying_rate
     rejects = goods * reject_rate * assume.reject_cost_share
     # Paying later is worth money to the buyer, so this one is negative.
     terms = -goods * terms_share(quote, assume.capital_rate)
     total = goods + freight + duty + ordering + holding + rejects + terms
     return Cost(order_qty, goods, freight, duty, ordering, holding, rejects, terms,
                 total, total / annual_qty)
+
+
+def buyer_duty_rate(quote):
+    """The duty the buyer pays on top of the price: none under DDP."""
+    return 0.0 if INCOTERMS[quote.incoterm][1] else quote.duty_rate
+
+
+def incoterm_warnings(quote):
+    """Where the freight on a quote does not fit its Incoterm."""
+    carriage_in_price = INCOTERMS[quote.incoterm][0]
+    freight = quote.freight_order or quote.freight_unit
+    warnings = []
+    if not carriage_in_price and not freight:
+        warnings.append(f"under {quote.incoterm} the buyer pays the main carriage, "
+                        "but the quote lists no freight")
+    if carriage_in_price and freight:
+        warnings.append(f"{quote.incoterm} includes the main carriage, so the freight listed "
+                        "is counted as extra delivery")
+    return warnings
 
 
 def terms_share(quote, capital_rate):
@@ -134,7 +164,7 @@ def size_limits(quote, annual_qty):
 def economic_order_qty(quote, annual_qty, price, assume):
     """The size where cost per order and cost of holding stock balance."""
     per_order = quote.freight_order * quote.fx + assume.order_cost
-    hold_one = price * quote.fx * (1 + quote.duty_rate) * assume.carrying_rate
+    hold_one = price * quote.fx * (1 + buyer_duty_rate(quote)) * assume.carrying_rate
     if hold_one == 0:
         return annual_qty
     return math.sqrt(2 * annual_qty * per_order / hold_one)

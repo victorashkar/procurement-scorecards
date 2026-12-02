@@ -23,7 +23,7 @@ first. Finished items are ticked and stay in the list.
 - [ ] Returns to the supplier after acceptance
 - [x] Orders for services, which have no receipt (two-way match)
 - [x] Tolerance as a percentage and a dollar limit together
-- [ ] Incoterms: which freight and duty the quote already includes
+- [x] Incoterms: which freight and duty the quote already includes
 - [ ] Duty on the customs value (goods plus freight where the country uses CIF)
 - [ ] Contracts with a minimum volume or price tiers
 

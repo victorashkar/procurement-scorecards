@@ -97,5 +97,6 @@ def read_quotes(conn, rfq_id):
             freight_unit=row["freight_unit_cents"] / 100,
             duty_rate=float(row["duty_rate"]), lead_days=row["lead_time_days"],
             payment_days=row["payment_days"], breaks=breaks,
-            discount=float(row["discount_rate"]), discount_days=row["discount_days"]))
+            discount=float(row["discount_rate"]), discount_days=row["discount_days"],
+            incoterm=row["incoterm"]))
     return quotes

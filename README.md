@@ -168,8 +168,10 @@ How to read this:
 
 - Spend is ordered value from POs, in US dollars. Only quotes have currencies, at one
   fixed rate each.
-- Duty is charged on the goods price only. Safety stock, tooling costs and taxes
-  are not modelled. Incoterms are not read: freight and duty are taken as quoted.
+- Duty is charged on the goods price only (the US way); countries that charge it on
+  goods plus freight (CIF value) are not modelled. Safety stock, tooling costs and taxes
+  are not modelled. The Incoterm decides only whether duty is added and which freight
+  looks wrong; insurance under CIF and CIP is not counted.
 - The scorecard's on time looks at the last delivery only: a line that arrived 90% on
   the day and 10% a day later is late. The Delivery page shows the measure by units.
 - Returns after acceptance are not handled. A credit note must name the PO line it

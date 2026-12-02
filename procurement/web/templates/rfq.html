@@ -28,7 +28,7 @@
   <thead><tr><th>Supplier</th><th>Grade</th><th class="number">List price</th><th class="number">Order size</th>
     <th class="number">Goods</th><th class="number">Freight</th><th class="number">Duty</th><th class="number">Ordering</th>
     <th class="number">Holding</th><th class="number">Rejects</th><th class="number">Terms</th><th class="number">Total</th>
-    <th class="number">Per unit</th><th>Payment terms</th></tr></thead>
+    <th class="number">Per unit</th><th>Incoterm</th><th>Payment terms</th></tr></thead>
   <tbody>
   {% for offer in offers %}
     <tr>
@@ -38,11 +38,18 @@
       <td class="number">{{ usd(offer.cost.duty) }}</td><td class="number">{{ usd(offer.cost.ordering) }}</td>
       <td class="number">{{ usd(offer.cost.holding) }}</td><td class="number">{{ usd(offer.cost.rejects) }}</td>
       <td class="number">{{ usd(offer.cost.terms) }}</td><td class="number"><strong>{{ usd(offer.cost.total) }}</strong></td>
-      <td class="number">{{ "${:,.2f}".format(offer.cost.per_unit) }}</td><td>{{ payment[offer.quote_id] }}</td>
+      <td class="number">{{ "${:,.2f}".format(offer.cost.per_unit) }}</td><td>{{ quoted[offer.quote_id].incoterm }}</td>
+      <td>{{ payment_terms(quoted[offer.quote_id], assume.capital_rate) }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+{% if warnings %}
+<p>Check these quotes:</p>
+<ul class="error">{% for name, text in warnings %}<li>{{ name }}: {{ text }}.</li>{% endfor %}</ul>
+{% endif %}
+<p class="hint">The Incoterm says which costs the price already holds. Under EXW, FCA, FAS and FOB the buyer pays the main
+  carriage; under C and D rules the seller does; under DDP the seller also pays import duty.</p>
 
 {% if not best %}
 <p class="notice">Every supplier that quoted is graded D, so none is recommended.</p>

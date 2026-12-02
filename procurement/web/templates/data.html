@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Data<p class="hint">An invoice quantity below zero is a credit note. receipt_required = no marks a service, whose bills are
-  checked against the order alone.</p>
+  checked against the order alone. discount_rate 0.02 with discount_days 10 means 2% off when paid within 10 days.
+  incoterm is an Incoterms 2020 rule such as FCA, FOB, CIF or DDP.</p>
 {% endblock %}
 {% block content %}
 <h1>Data</h1>
@@ -67,5 +68,6 @@
   </tbody>
 </table>
 <p class="hint">An invoice quantity below zero is a credit note. receipt_required = no marks a service, whose bills are
-  checked against the order alone.</p>
+  checked against the order alone. discount_rate 0.02 with discount_days 10 means 2% off when paid within 10 days.
+  incoterm is an Incoterms 2020 rule such as FCA, FOB, CIF or DDP.</p>
 {% endblock %}
