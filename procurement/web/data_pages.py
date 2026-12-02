@@ -22,7 +22,7 @@ def show():
                   for table in loader.TABLES]
         rejected = workspace.rejected_rows(g.conn)
     return render_template("data.html", tables=tables, rejected=rejected,
-                           columns=loader.TABLES, required=REQUIRED)
+                           columns=loader.TABLES, optional=loader.OPTIONAL, required=REQUIRED)
 
 
 @pages.post("/data/sample")

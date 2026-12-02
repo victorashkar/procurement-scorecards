@@ -46,6 +46,18 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual(reasons[2], "po_line_id: already used by an earlier row")
         self.assertIn("order_date", reasons[3])
 
+    def test_optional_column_may_be_left_out_or_blank(self):
+        self.write("items.csv", "item_id,description,category\nI7,Paint,Chemicals\n")
+        loader.load_folder(self.conn, self.folder)
+        self.write("items.csv", "item_id,description,category,receipt_required\n"
+                   "I8,Cleaning,Services,no\nI9,Glue,Chemicals,\nI10,Tape,Packaging,maybe\n")
+        _, rejected = loader.load_folder(self.conn, self.folder)
+        self.assertEqual(dict(self.conn.execute(
+            "SELECT item_id, receipt_required FROM items WHERE item_id IN ('I7', 'I8', 'I9')")),
+            {"I7": 1, "I8": 0, "I9": 1})
+        self.assertEqual([(bad.line, bad.reason) for bad in rejected],
+                         [(4, "receipt_required: not yes or no: 'maybe'")])
+
     def test_cannot_reject_more_than_was_received(self):
         self.write("po_lines.csv", PO_HEADER
                    + "L1,PO1,2025-01-05,ACME,I1,10,2.50,2025-02-01\n")

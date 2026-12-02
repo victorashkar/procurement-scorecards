@@ -1,5 +1,5 @@
 -- Raise this number with every change of the tables; db.py refuses other versions.
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 -- Money columns end in _cents and hold whole cents. Dates are ISO text.
 
@@ -10,10 +10,13 @@ CREATE TABLE suppliers (
     payment_days  INTEGER NOT NULL
 );
 
+-- A service (cleaning, repairs) has no goods receipt: its bills are matched
+-- with the order alone (two-way match).
 CREATE TABLE items (
-    item_id      TEXT PRIMARY KEY,
-    description  TEXT NOT NULL,
-    category     TEXT NOT NULL
+    item_id           TEXT PRIMARY KEY,
+    description       TEXT NOT NULL,
+    category          TEXT NOT NULL,
+    receipt_required  INTEGER NOT NULL DEFAULT 1
 );
 
 -- An agreed price for one item from one supplier between two dates.

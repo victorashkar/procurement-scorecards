@@ -94,6 +94,16 @@ def parse_rate(text):
     return str(rate)
 
 
+def parse_yes_no(text):
+    """'yes' or 'no' (also y/n, true/false, 1/0) -> 1 or 0."""
+    answer = text.strip().lower()
+    if answer in ("yes", "y", "true", "1"):
+        return 1
+    if answer in ("no", "n", "false", "0"):
+        return 0
+    raise ValueError(f"not yes or no: {text!r}")
+
+
 def parse_text(text):
     """Required text."""
     text = text.strip()

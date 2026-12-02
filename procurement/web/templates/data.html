@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Data{% endblock %}
+{% block title %}Data<p class="hint">An invoice quantity below zero is a credit note. receipt_required = no marks a service, whose bills are
+  checked against the order alone.</p>
+{% endblock %}
 {% block content %}
 <h1>Data</h1>
 {% if not source %}
@@ -60,8 +62,10 @@
   <thead><tr><th>File</th><th>Columns</th></tr></thead>
   <tbody>
   {% for table, fields in columns.items() %}
-    <tr><td>{{ table }}.csv</td><td>{{ fields | join(", ") }}</td></tr>
+    <tr><td>{{ table }}.csv</td><td>{% for field in fields %}{{ field }}{% if (table, field) in optional %} (may be left out, default {{ optional[(table, field)] }}){% endif %}{{ ", " if not loop.last }}{% endfor %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
+<p class="hint">An invoice quantity below zero is a credit note. receipt_required = no marks a service, whose bills are
+  checked against the order alone.</p>
 {% endblock %}

@@ -17,6 +17,7 @@ from procurement.parsing import (
     parse_quantity,
     parse_rate,
     parse_text,
+    parse_yes_no,
 )
 
 Rejected = namedtuple("Rejected", "file line reason")
@@ -34,6 +35,7 @@ TABLES = {
         "item_id": ("item_id", parse_text),
         "description": ("description", parse_text),
         "category": ("category", parse_text),
+        "receipt_required": ("receipt_required", parse_yes_no),
     },
     "contracts": {
         "contract_id": ("contract_id", parse_text),
@@ -98,6 +100,12 @@ TABLES = {
 }
 
 
+# Columns a file may leave out, and the value they then get.
+OPTIONAL = {
+    ("items", "receipt_required"): "yes",
+}
+
+
 def load_folder(conn, folder):
     """Load every known CSV in the folder.
 
@@ -129,12 +137,13 @@ def load_file(conn, table, path):
     loaded, rejected = 0, []
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        missing = [c for c in columns if c not in (reader.fieldnames or [])]
+        present = reader.fieldnames or []
+        missing = [c for c in columns if c not in present and (table, c) not in OPTIONAL]
         if missing:
             raise ValueError(f"{Path(path).name} lacks column(s): {', '.join(missing)}")
         for row in reader:
             try:
-                values = _parse_row(row, columns)
+                values = _parse_row(table, row, columns)
                 conn.execute(sql, values)
                 loaded += 1
             except sqlite3.IntegrityError as error:
@@ -164,12 +173,13 @@ def _broken_rule(conn, table, values, error):
     return str(error)
 
 
-def _parse_row(row, columns):
+def _parse_row(table, row, columns):
     values = []
     for csv_column, (_, parser) in columns.items():
+        text = row.get(csv_column) or OPTIONAL.get((table, csv_column), "")
         try:
             # A short row gives None for its missing cells.
-            values.append(parser(row[csv_column] or ""))
+            values.append(parser(text))
         except ValueError as error:
             raise ValueError(f"{csv_column}: {error}") from None
     return values
