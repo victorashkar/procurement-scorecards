@@ -66,7 +66,7 @@ def detail(rfq_id):
     best, cheapest = quotes.recommend(offers), quotes.lowest_list_price(offers)
     quoted = {quote.quote_id: quote for quote in quotes.read_quotes(g.conn, rfq_id)}
     names = {offer.quote_id: offer.name for offer in offers}
-    candidates = allowed(offers, quoted, scored)
+    candidates = quotes.candidates(g.conn, rfq_id, offers, scored)
     share = second_share()
     return render_template(
         "rfq.html", rfq=rfq, annual=annual, assume=assume, price_weight=weight, offers=offers,
@@ -85,18 +85,6 @@ def detail(rfq_id):
         chart=charts.stacked_bars(
             [(offer.name, [getattr(offer.cost, part) for part in DRAWN_PARTS])
              for offer in offers], DRAWN_PARTS, lambda dollars: f"${dollars:,.0f}"))
-
-
-def allowed(offers, quoted, scored):
-    """Candidates for firmness and splits: every quote whose supplier is not graded D.
-
-    Capacity is left to the callers, because a split can use a supplier that
-    cannot deliver everything alone.
-    """
-    rates = {card.supplier_id: quotes.reject_rate(card) for card in scored}
-    return [sensitivity.Candidate(quoted[offer.quote_id],
-                                  rates.get(offer.supplier_id, quotes.DEFAULT_REJECT_RATE))
-            for offer in offers if offer.grade != quotes.BLOCKED_GRADE]
 
 
 def firmness(candidates, offers, annual, assume):

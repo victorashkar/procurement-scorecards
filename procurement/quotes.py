@@ -2,7 +2,7 @@
 
 from collections import namedtuple
 
-from procurement import landed_cost
+from procurement import landed_cost, sensitivity
 
 DEFAULT_REJECT_RATE = 0.01  # used for suppliers without delivery history
 BLOCKED_GRADE = "D"
@@ -79,6 +79,17 @@ def payment_terms(quote, capital_rate):
     rate = "" if skipping is None else f", skipping costs {skipping * 100:.1f}% a year"
     choice = "pay early" if landed_cost.takes_discount(quote, capital_rate) else "pay at net"
     return f"{terms}: {choice}{rate}"
+
+
+def candidates(conn, rfq_id, offers, cards=()):
+    """Quotes whose supplier is not graded D, with their reject rates, for
+    sensitivity and split awards. Capacity is left to those, because a split
+    can use a supplier that cannot deliver everything alone."""
+    rates = {card.supplier_id: reject_rate(card) for card in cards}
+    quoted = {quote.quote_id: quote for quote in read_quotes(conn, rfq_id)}
+    return [sensitivity.Candidate(quoted[offer.quote_id],
+                                  rates.get(offer.supplier_id, DEFAULT_REJECT_RATE))
+            for offer in offers if offer.grade != BLOCKED_GRADE]
 
 
 def reject_rate(card):

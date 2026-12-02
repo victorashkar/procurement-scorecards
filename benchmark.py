@@ -8,6 +8,7 @@ Accuracy compares the analysis with the generator's answer keys.
 
 import argparse
 import platform
+import statistics
 import tempfile
 import time
 
@@ -22,6 +23,7 @@ from procurement import (
     quotes,
     scorecard,
     spend,
+    split,
 )
 from procurement.generate import Generator, write_csvs
 from procurement.report import percent, table
@@ -173,6 +175,7 @@ def quote_search(lines, seeds):
 def methods(lines, seeds):
     """How often the rating methods and the award methods disagree."""
     agreements, awards, differ = [], 0, dict.fromkeys(["price_landed", "landed_value"], 0)
+    forced, premiums = 0, []
     for seed in seeds:
         conn, _, problems, _ = run_once(lines, seed)
         cards = scorecard.build(conn, *PERIOD, problems)
@@ -180,8 +183,15 @@ def methods(lines, seeds):
         by_cost = [r.supplier_id for r in cost_ratio.rate(conn, *PERIOD, problems)
                    if r.supplier_id in scores]
         agreements.append(cost_ratio.rank_agreement(list(scores), by_cost))
-        for (rfq_id,) in conn.execute("SELECT rfq_id FROM rfqs").fetchall():
-            chosen = award.compare(quotes.compare(conn, rfq_id, cards), scores)
+        for rfq_id, annual in conn.execute("SELECT rfq_id, annual_qty FROM rfqs").fetchall():
+            offers = quotes.compare(conn, rfq_id, cards)
+            candidates = quotes.candidates(conn, rfq_id, offers, cards)
+            cheapest, dual = (split.best(candidates, annual, min_share=share)
+                              for share in (0, split.SECOND_SOURCE_SHARE))
+            forced += bool(cheapest) and len(cheapest.parts) == 2
+            if cheapest and dual:
+                premiums.append(dual.total / cheapest.total - 1)
+            chosen = award.compare(offers, scores)
             if not chosen:
                 continue
             price, landed, value = (choice.offer.quote_id for choice in chosen)
@@ -198,6 +208,11 @@ def methods(lines, seeds):
          f"{differ['price_landed']} ({percent(differ['price_landed'] / awards)})"),
         ("Lowest landed cost and best value choose another quote",
          f"{differ['landed_value']} ({percent(differ['landed_value'] / awards)})"),
+        ("RFQs that need two suppliers because of capacity", forced),
+        (f"Extra yearly cost of a second source of at least "
+         f"{split.SECOND_SOURCE_SHARE:.0%} (median, lowest to highest)",
+         f"{percent(statistics.median(premiums))} ({percent(min(premiums))} to "
+         f"{percent(max(premiums))})"),
     ]))
 
 

@@ -103,9 +103,9 @@ synthetic data.
 
 | PO lines | Load CSV | Link names | 3-way match | Scorecards | Spend | All steps | Lines/s |
 |---|---|---|---|---|---|---|---|
-| 5,000 | 79 ms | 306 ms | 21 ms | 10 ms | 13 ms | 0.43 s | 11,665 |
-| 20,000 | 302 ms | 901 ms | 88 ms | 42 ms | 51 ms | 1.39 s | 14,423 |
-| 50,000 | 757 ms | 1,727 ms | 237 ms | 106 ms | 129 ms | 2.97 s | 16,858 |
+| 5,000 | 81 ms | 316 ms | 22 ms | 11 ms | 13 ms | 0.44 s | 11,286 |
+| 20,000 | 316 ms | 926 ms | 91 ms | 42 ms | 52 ms | 1.43 s | 13,973 |
+| 50,000 | 791 ms | 1,786 ms | 245 ms | 108 ms | 132 ms | 3.08 s | 16,256 |
 
 ### Accuracy (5 data sets of 10,000 PO lines)
 
@@ -134,19 +134,21 @@ synthetic data.
 | Quotes checked | 1125 |
 | Search finds the same cost as trying every order size | 1125 of 1125 |
 | Average order sizes tried per quote | 3.2 |
-| Search time against trying every size | 190x faster |
-| RFQs with a recommendation | 224 |
-| RFQs where the lowest list price is not the lowest landed cost | 77 (34.4%) |
-| Average extra landed cost of the lowest list price in those RFQs | 9.2% |
+| Search time against trying every size | 179x faster |
+| RFQs with a recommendation | 221 |
+| RFQs where the lowest list price is not the lowest landed cost | 57 (25.8%) |
+| Average extra landed cost of the lowest list price in those RFQs | 5.1% |
 
 ### Methods
 
 | Measure | Result |
 |---|---|
 | Rank agreement of weighted points and cost ratio (lowest to highest seed) | 0.47 to 0.75 |
-| RFQs with an award | 224 |
-| Lowest price and lowest landed cost choose another quote | 77 (34.4%) |
-| Lowest landed cost and best value choose another quote | 80 (35.7%) |
+| RFQs with an award | 221 |
+| Lowest price and lowest landed cost choose another quote | 57 (25.8%) |
+| Lowest landed cost and best value choose another quote | 80 (36.2%) |
+| RFQs that need two suppliers because of capacity | 19 |
+| Extra yearly cost of a second source of at least 20% (median, lowest to highest) | 3.4% (0.0% to 31.1%) |
 
 How to read this:
 
@@ -166,8 +168,11 @@ How to read this:
 - A quarter of the planted PRICE and QUANTITY errors are put right by a credit note
   before payment and are not in the answer key. Precision of 100% means none of them
   was flagged.
-- Of the 225 requests for quotation, 224 get a recommendation. In the other one
-  every supplier that quoted is graded D.
+- Of the 225 requests for quotation, 221 get a single-supplier recommendation. In one
+  every supplier that quoted is graded D; in the other three the suppliers not graded
+  D lack the capacity alone, and one of those three can be covered by a split.
+- One quote in five is generated with a capacity below the yearly quantity, so the 19
+  RFQs that need two suppliers follow from that choice, not from any market.
 - The landed-cost share and percentage depend on the invented freight and duty
   ranges. They are not a claim about real sourcing.
 
