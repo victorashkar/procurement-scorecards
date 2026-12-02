@@ -20,12 +20,14 @@ DEFAULTS = EventCosts(late_line=150.0, bad_invoice=60.0, reject_share=0.5)
 Rating = namedtuple("Rating", "supplier_id name lines purchases late_cost invoice_cost "
                               "reject_cost spi")
 
-# One row per due PO line. A line with nothing received by the end is late.
+# One row per due PO line. Goods with nothing received by the end are late; a
+# service has no receipt, so it is never counted late.
 LINES_SQL = """
 SELECT p.supplier_id, p.po_line_id, p.quantity, p.unit_price_cents,
-       coalesce(max(r.receipt_date) > p.promised_date, 1) AS late,
+       i.receipt_required AND coalesce(max(r.receipt_date) > p.promised_date, 1) AS late,
        coalesce(sum(r.rejected), 0) AS rejected
 FROM po_lines p
+JOIN items i USING (item_id)
 LEFT JOIN receipts r ON r.po_line_id = p.po_line_id AND r.receipt_date <= :end
 WHERE p.supplier_id IS NOT NULL AND p.promised_date BETWEEN :start AND :end
 GROUP BY p.po_line_id

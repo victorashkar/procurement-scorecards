@@ -50,7 +50,7 @@ class CommandLineTests(unittest.TestCase):
         with open(self.data / "items.csv", "a", encoding="utf-8") as handle:
             handle.write("I999,,Metals\n")
         _, text, _ = run("load", "--data", self.data, "--db", self.db)
-        self.assertIn("REJECTED items.csv line 42: description", text)
+        self.assertIn("REJECTED items.csv line 47: description", text)
 
     def test_errors_are_short_and_set_the_exit_code(self):
         self.prepare()

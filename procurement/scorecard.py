@@ -23,9 +23,11 @@ Scorecard = namedtuple("Scorecard", "supplier_id name lines score grade metrics 
 # yet cannot make a supplier look late.
 DELIVERY_SQL = """
 WITH due AS (
-    SELECT po_line_id, supplier_id, quantity, promised_date
-    FROM po_lines
-    WHERE supplier_id IS NOT NULL AND promised_date BETWEEN :start AND :end
+    SELECT p.po_line_id, p.supplier_id, p.quantity, p.promised_date,
+           -- Delivery is only measured on goods; a service has no receipt.
+           i.receipt_required AS goods
+    FROM po_lines p JOIN items i USING (item_id)
+    WHERE p.supplier_id IS NOT NULL AND p.promised_date BETWEEN :start AND :end
 ),
 received AS (
     SELECT po_line_id, sum(quantity) AS quantity, sum(rejected) AS rejected,
@@ -37,11 +39,14 @@ SELECT due.supplier_id,
        count(*) AS lines,
        -- Share of due lines whose last delivery met the promised date. A line
        -- with no delivery by the end of the period is overdue, so it is late.
-       1.0 * sum(coalesce(received.last_date <= due.promised_date, 0)) / count(*) AS on_time,
+       1.0 * sum(CASE WHEN goods THEN coalesce(received.last_date <= due.promised_date, 0) END)
+           / nullif(sum(goods), 0) AS on_time,
        -- Average share of the ordered quantity that arrived (0 if nothing did).
-       avg(min(1.0, 1.0 * coalesce(received.quantity, 0) / due.quantity)) AS fill,
+       avg(CASE WHEN goods THEN min(1.0, 1.0 * coalesce(received.quantity, 0) / due.quantity)
+           END) AS fill,
        -- Share of delivered units that passed inspection.
-       1.0 - 1.0 * sum(received.rejected) / sum(received.quantity) AS quality
+       1.0 - 1.0 * sum(CASE WHEN goods THEN received.rejected END)
+           / sum(CASE WHEN goods THEN received.quantity END) AS quality
 FROM due LEFT JOIN received USING (po_line_id)
 GROUP BY due.supplier_id
 """
@@ -163,11 +168,11 @@ def build(conn, start, end, problems=None, rules=RULES, min_lines=MIN_LINES):
     return cards
 
 
-DueLine = namedtuple("DueLine", "po_line_id item promised_date last_date ordered received rejected "
-                                "price_cents contract_cents problems")
+DueLine = namedtuple("DueLine", "po_line_id item goods promised_date last_date ordered received "
+                                "rejected price_cents contract_cents problems")
 
 DUE_LINES_SQL = """
-SELECT p.po_line_id, i.description, p.promised_date, r.last_date, p.quantity,
+SELECT p.po_line_id, i.description, i.receipt_required, p.promised_date, r.last_date, p.quantity,
        coalesce(r.quantity, 0), coalesce(r.rejected, 0), p.unit_price_cents, min(c.unit_price_cents)
 FROM po_lines p
 JOIN items i USING (item_id)

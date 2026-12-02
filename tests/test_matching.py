@@ -125,6 +125,25 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L1", number="A-1", dated="2025-02-09")
         self.assertEqual(self.found(), [("NO_RECEIPT", 100000), ("NO_RECEIPT", 100000)])
 
+    def test_service_is_matched_with_the_order_alone(self):
+        add_po(self.conn, "L2", item="I3", quantity=40, price=5000)
+        add_invoice(self.conn, "L2", quantity=40, price=5000)
+        self.assertEqual(self.found(), [])
+
+    def test_service_billed_beyond_the_order(self):
+        add_po(self.conn, "L2", item="I3", quantity=40, price=5000)
+        add_invoice(self.conn, "L2", quantity=44, price=5000, number="S1")
+        self.assertEqual(self.found(), [("QUANTITY", 20000)])
+        self.assertEqual(matching.explain(matching.line_facts(self.conn, "L2")), [
+            "After repeats and credit notes 44 units are billed, but 40 were ordered "
+            "(a service)."])
+
+    def test_service_repeat_bill_is_a_duplicate(self):
+        add_po(self.conn, "L2", item="I3", quantity=40, price=5000)
+        add_invoice(self.conn, "L2", quantity=40, price=5000, number="S1")
+        add_invoice(self.conn, "L2", quantity=40, price=5000, number="S2")
+        self.assertEqual(self.found(), [("DUPLICATE", 200000)])
+
     def test_accepted_and_billed_above_the_order(self):
         add_receipt(self.conn, "L1", quantity=120)
         add_invoice(self.conn, "L1", quantity=120)

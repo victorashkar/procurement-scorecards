@@ -24,7 +24,9 @@ CATEGORIES = {
     "Safety": ["Work gloves", "Hard hat", "Safety glasses", "Ear plugs", "Hi-vis vest"],
     "Office": ["Copy paper", "Toner", "Pens", "Notebook", "Desk lamp"],
     "Facilities": ["LED tube", "Air filter", "Floor mat", "Door lock", "Cable reel"],
+    "Services": ["Machine repair", "Cleaning", "Calibration", "Waste removal", "IT support"],
 }
+SERVICES = "Services"  # billed in hours, never received
 FIRST_WORDS = ["Harbor", "Summit", "Northern", "Keystone", "Delta", "Pioneer", "Atlas",
                "Evergreen", "Granite", "Lakeside", "Meridian", "Redwood", "Sterling",
                "United", "Vanguard", "Western"]
@@ -60,7 +62,8 @@ class Generator:
             for description in descriptions:
                 item_id = f"I{len(rows) + 1:03d}"
                 rows.append({"item_id": item_id, "description": description,
-                             "category": category})
+                             "category": category,
+                             "receipt_required": "no" if category == SERVICES else "yes"})
                 self.base_price[item_id] = self.random.randint(80, 9000)
         self.tables["items"] = rows
 
@@ -170,9 +173,32 @@ class Generator:
         self.tables["true_exceptions"] = []
         truth = {row["po_line_id"]: row["supplier_id"] for row in self.tables["true_suppliers"]}
         ordinary = {"late": 0.10, "reject": 0.01, "billing": 0.04}
+        services = {item["item_id"] for item in self.tables["items"]
+                    if item["category"] == SERVICES}
         for po in self.tables["po_lines"]:
             habits = self.personality.get(truth[po["po_line_id"]], ordinary)
-            self.deliver_and_bill(po, habits)
+            if po["item_id"] in services:
+                self.bill_service(po, habits)
+            else:
+                self.deliver_and_bill(po, habits)
+
+    def bill_service(self, po, habits):
+        """A service is billed once the work is done; nothing is received."""
+        po_cents = round(float(po["unit_price"]) * 100)
+        hours, cents = po["quantity"], po_cents
+        error = None
+        if self.random.random() < habits["billing"]:
+            error = self.random.choice(["PRICE", "QUANTITY", "DUPLICATE"])
+            self.tables["true_exceptions"].append({"po_line_id": po["po_line_id"], "kind": error})
+        if error == "PRICE":
+            cents = max(po_cents + 1, round(po_cents * self.random.uniform(1.02, 1.08)))
+        elif error == "QUANTITY":
+            hours += max(1, round(hours * self.random.uniform(0.05, 0.2)))
+        done = date.fromisoformat(po["promised_date"])
+        number = self.add_invoice(po, done, hours, cents)
+        if error == "DUPLICATE":
+            self.add_invoice(po, done + timedelta(days=self.random.randint(3, 25)), hours, cents,
+                             number.replace("-", ""))
 
     def deliver_and_bill(self, po, habits):
         po_cents = round(float(po["unit_price"]) * 100)

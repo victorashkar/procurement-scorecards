@@ -29,7 +29,7 @@ class WorkspaceTests(unittest.TestCase):
         conn = self.opened()
         self.assertIn("40 PO lines, 10 suppliers, seed 3", workspace.source(conn))
         (bad,) = workspace.rejected_rows(conn)
-        self.assertEqual((bad.file, bad.line), ("items.csv", 42))
+        self.assertEqual((bad.file, bad.line), ("items.csv", 47))
 
     def test_folder_without_a_note_is_named(self):
         self.build()

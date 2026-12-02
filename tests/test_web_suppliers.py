@@ -22,11 +22,14 @@ class SupplierPageTests(SampleTestCase):
         only_fill = ("?weight_on_time=0&weight_quality=0&weight_price=0&weight_billing=0"
                      "&weight_fill=1")
         for row in self.exported(only_fill):
+            if not row["fill"]:  # a supplier of services has no fill and no score
+                self.assertEqual(row["score"], "")
+                continue
             expected = 100 * min(1, max(0, (float(row["fill"]) - 0.90) / 0.10))
             self.assertAlmostEqual(float(row["score"]), expected, places=0)
 
     def test_detail_parts_add_up_to_the_score(self):
-        rated = next(row for row in self.exported() if row["grade"] != "NR")
+        rated = next(row for row in self.exported() if row["grade"] != "NR" and row["on_time"])
         text = self.page(f"/suppliers/{rated['supplier_id']}")
         self.assertIn(f"Score <strong>{rated['score']}</strong>", text)
         earned = re.findall(r'<td class="number">[\d.]+%</td>\s*<td class="number">([\d.]+)</td>\s*</tr>',

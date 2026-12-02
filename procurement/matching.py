@@ -4,7 +4,8 @@ For each PO line we compare
     purchase order  - what we agreed to pay
     receipts        - what arrived and was accepted
     invoices        - what the supplier asks us to pay
-and list every disagreement before the money leaves.
+and list every disagreement before the money leaves. A service has no receipt,
+so its bills are compared with the order alone (two-way match).
 """
 
 import re
@@ -46,7 +47,8 @@ def match_all(conn, tolerances=TOLERANCES):
     for row in conn.execute("SELECT * FROM invoices ORDER BY invoice_date, invoice_id"):
         invoices[row["po_line_id"]].append(row)
     problems = []
-    for po in conn.execute("SELECT po_line_id, quantity, unit_price_cents FROM po_lines"):
+    for po in conn.execute("SELECT po_line_id, quantity, unit_price_cents, receipt_required "
+                           "FROM po_lines JOIN items USING (item_id)"):
         line = po["po_line_id"]
         if line in invoices:
             problems += match_line(po, accepted.get(line), invoices[line], tolerances)
@@ -59,7 +61,8 @@ LineFacts = namedtuple("LineFacts", "po receipts invoices bills problems")
 def line_facts(conn, po_line_id, tolerances=TOLERANCES):
     """Order, receipts, invoices and problems of one PO line, or None."""
     po = conn.execute(
-        "SELECT p.*, i.description, s.name FROM po_lines p JOIN items i USING (item_id) "
+        "SELECT p.*, i.description, i.receipt_required, s.name "
+        "FROM po_lines p JOIN items i USING (item_id) "
         "LEFT JOIN suppliers s USING (supplier_id) WHERE po_line_id = ?", (po_line_id,)).fetchone()
     if po is None:
         return None
@@ -69,12 +72,14 @@ def line_facts(conn, po_line_id, tolerances=TOLERANCES):
                             "ORDER BY invoice_date, invoice_id", (po_line_id,)).fetchall()
     accepted = sum(r["quantity"] - r["rejected"] for r in receipts) if receipts else None
     problems = match_line(po, accepted, invoices, tolerances) if invoices else []
-    return LineFacts(po, receipts, invoices, sort_bills(invoices, accepted), problems)
+    return LineFacts(po, receipts, invoices, sort_bills(invoices, billable(po, accepted)),
+                     problems)
 
 
 def match_line(po, accepted, invoices, tolerances):
     """Check one PO line. accepted is None when nothing was received at all."""
     line, po_cents = po["po_line_id"], po["unit_price_cents"]
+    accepted = billable(po, accepted)
     bills = sort_bills(invoices, accepted)
     if accepted is None:
         return [Problem(line, NO_RECEIPT, value(bill), bill["invoice_id"])
@@ -100,6 +105,11 @@ def match_line(po, accepted, invoices, tolerances):
     if unordered > po["quantity"] * tolerances.qty_share:
         problems.append(Problem(line, OVER_ORDER, unordered * po_cents, last))
     return problems
+
+
+def billable(po, accepted):
+    """Units the supplier may bill: those accepted, or for a service those ordered."""
+    return accepted if po["receipt_required"] else po["quantity"]
 
 
 # unique: bills that count; repeats: bills sent twice; cancelled: bills and the
@@ -159,7 +169,9 @@ def plain(number):
 
 def explain(facts):
     """One sentence per problem with the numbers that caused it."""
-    po, accepted = facts.po, sum(r["quantity"] - r["rejected"] for r in facts.receipts)
+    po = facts.po
+    accepted = billable(po, sum(r["quantity"] - r["rejected"] for r in facts.receipts))
+    received = "were accepted" if po["receipt_required"] else "were ordered (a service)"
     invoices = {invoice["invoice_id"]: invoice for invoice in facts.invoices}
     billed = facts.bills.net
     sentences = []
@@ -173,7 +185,7 @@ def explain(facts):
             PRICE: f"{number} bills {format_money(price)} a unit; the order says "
                    f"{format_money(po['unit_price_cents'])}.",
             QUANTITY: f"After repeats and credit notes {billed} units are billed, but {accepted} "
-                      f"were accepted.",
+                      f"{received}.",
             OVER_ORDER: f"{min(billed, accepted)} units are accepted and billed, but "
                         f"{po['quantity']} were ordered.",
         }[problem.kind])

@@ -38,6 +38,12 @@ $500 through on a $50,000 bill; a $100 limit alone would hold a 30-cent differen
 cheap item only when the order is large, and let 20% through on a small one. Both
 limits can be changed on the Invoices page.
 
+Services (repairs, cleaning) have no goods receipt. An item marked
+`receipt_required = no` is matched two ways: its bills are compared with the order
+alone, so billing more hours than ordered is a QUANTITY problem and a missing receipt
+is not a problem. Its lines count for price and billing on the scorecard, but not for
+on time, fill or quality, because nothing is delivered to measure.
+
 A credit note is an invoice with a negative quantity. Suppliers fix a wrong bill in two
 ways, and the match follows both: a credit note with the same quantity and price as a
 bill cancels that bill, so neither is checked; any other credit note gives back units

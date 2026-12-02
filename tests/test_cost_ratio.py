@@ -45,6 +45,10 @@ class RateTests(unittest.TestCase):
         add_po(self.conn, "L1")
         self.assertEqual(self.rating().late_cost, 150)
 
+    def test_service_without_receipt_is_not_late(self):
+        add_po(self.conn, "L1", item="I3")
+        self.assertEqual(self.rating().late_cost, 0)
+
     def test_split_delivery_counts_the_line_once(self):
         add_po(self.conn, "L1")
         add_receipt(self.conn, "L1", quantity=50, received="2025-02-02")

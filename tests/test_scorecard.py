@@ -46,6 +46,20 @@ class MeasureTests(unittest.TestCase):
         self.assertEqual(metrics["on_time"], 0.0)
         self.assertIsNone(metrics["quality"])
 
+    def test_services_count_as_lines_but_not_for_delivery(self):
+        add_po(self.conn, "L1")
+        add_receipt(self.conn, "L1", rejected=4)
+        add_po(self.conn, "L2", item="I3")  # a service: no receipt, not late
+        metrics = self.metrics()
+        self.assertEqual((metrics["lines"], metrics["on_time"], metrics["fill"]), (2, 1.0, 1.0))
+        self.assertAlmostEqual(metrics["quality"], 0.96)
+
+    def test_supplier_of_services_only_has_no_delivery_metrics(self):
+        add_po(self.conn, "L1", item="I3")
+        metrics = self.metrics()
+        self.assertEqual((metrics["on_time"], metrics["fill"], metrics["quality"]),
+                         (None, None, None))
+
     def test_quality_is_by_units(self):
         add_po(self.conn, "L1")
         add_receipt(self.conn, "L1", quantity=100, rejected=10)
@@ -158,7 +172,7 @@ class DueLineTests(unittest.TestCase):
         add_invoice(conn, "L1", quantity=100)
         add_po(conn, "L2", promised="2026-01-31")
         (line,) = scorecard.due_lines(conn, "S1", *YEAR, matching.match_all(conn))
-        self.assertEqual(line, ("L1", "Steel bar", "2025-01-31", "2025-02-03", 100, 100, 5,
+        self.assertEqual(line, ("L1", "Steel bar", 1, "2025-01-31", "2025-02-03", 100, 100, 5,
                                 1000, 900, ["QUANTITY"]))
 
 

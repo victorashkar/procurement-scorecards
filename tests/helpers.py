@@ -4,15 +4,16 @@ from procurement import db
 
 
 def empty_db():
-    """A database with two suppliers and two items."""
+    """A database with two suppliers, two goods and one service."""
     conn = db.create()
     conn.executemany(
         "INSERT INTO suppliers VALUES (?, ?, ?, ?)",
         [("S1", "Acme Steel Inc", "US", 30), ("S2", "Bolt Works LLC", "US", 30)],
     )
     conn.executemany(
-        "INSERT INTO items VALUES (?, ?, ?)",
-        [("I1", "Steel bar", "Metals"), ("I2", "Hex bolt", "Fasteners")],
+        "INSERT INTO items VALUES (?, ?, ?, ?)",
+        [("I1", "Steel bar", "Metals", 1), ("I2", "Hex bolt", "Fasteners", 1),
+         ("I3", "Machine repair", "Services", 0)],
     )
     return conn
 
