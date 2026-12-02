@@ -2,7 +2,7 @@
 
 from flask import Blueprint, abort, g, render_template, request
 
-from procurement import cost_ratio, db, delivery, matching, scorecard, trend
+from procurement import cost_ratio, db, delivery, matching, review, scorecard, trend
 from procurement.web import charts
 from procurement.web.export import csv_file, dollars
 from procurement.web.inputs import InputError, number, period, whole_number
@@ -148,12 +148,14 @@ def detail(supplier_id):
     history = history.get(supplier_id, [])
     measured = next((row for row in delivery.by_supplier(g.conn, *chosen)
                      if row.supplier_id == supplier_id), None)
+    lines = scorecard.due_lines(g.conn, supplier_id, *chosen, problems)
+    drop = trend.drop(history)
     return render_template(
-        "supplier.html", history=history, drop=trend.drop(history), quarter_lines=QUARTER_LINES,
+        "supplier.html", history=history, drop=drop, quarter_lines=QUARTER_LINES,
+        actions=review.actions(card, lines, problems, drop), raise_below=review.RAISE_BELOW,
         trend_chart=charts.line([(q.quarter, q.score) for q in history],
                                 lambda score: f"{score:.0f}", 0, 100),
         period=chosen, card=card, parts=scorecard.explain(card, rules),
         delivery=measured, delivery_names=DELIVERY_NAMES,
         metric_names=METRIC_NAMES, min_lines=minimum,
-        links={**link_values(chosen, rules), "min_lines": minimum},
-        lines=scorecard.due_lines(g.conn, supplier_id, *chosen, problems))
+        links={**link_values(chosen, rules), "min_lines": minimum}, lines=lines)

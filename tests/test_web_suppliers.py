@@ -54,6 +54,12 @@ class SupplierPageTests(SampleTestCase):
         self.assertIn("No goods were due",
                       self.page("/suppliers/delivery?start=1990-01-01&end=1990-12-31"))
 
+    def test_detail_lists_points_to_raise(self):
+        worst = min((row for row in self.exported() if row["score"]), key=lambda r: float(r["score"]))
+        text = self.page(f"/suppliers/{worst['supplier_id']}")
+        self.assertIn("To raise at the next review", text)
+        self.assertIn("<td>Ask ", text)
+
     def test_detail_shows_the_four_delivery_measures(self):
         rated = next(row for row in self.exported() if row["on_time"])
         self.assertIn("OTIF", self.page(f"/suppliers/{rated['supplier_id']}"))

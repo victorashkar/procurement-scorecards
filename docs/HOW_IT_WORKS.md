@@ -87,6 +87,10 @@ order at all. OTIF (on time in full) needs the whole order accepted by the promi
 date, so it is never above the other two line measures; a factory that stops when one
 part is missing should look at OTIF.
 
+`review.py` turns a scorecard into points to raise at the next supplier review: each
+metric under 50 points, every invoice with a match problem, and a falling score, each
+with its evidence and a question to ask. Points with a dollar amount come first.
+
 `trend.py` scores each calendar quarter and warns when the latest one with a score is 10
 or more points below the one before.
 

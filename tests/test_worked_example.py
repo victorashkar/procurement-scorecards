@@ -14,6 +14,7 @@ from procurement import (
     names,
     ppv,
     quotes,
+    review,
     scorecard,
     spend,
 )
@@ -71,6 +72,16 @@ class WorkedExampleTests(unittest.TestCase):
         self.assertAlmostEqual(alpha.cost.total, 13260)
         self.assertAlmostEqual(beta.cost.total, 13141.8)
         self.assertEqual({a.offer.name for a in award.compare(offers, {})}, {"Beta Supply LLC"})
+
+    def test_points_to_raise_with_alpha(self):
+        problems = matching.match_all(self.conn)
+        card = next(c for c in scorecard.build(self.conn, *YEAR) if c.supplier_id == "S1")
+        lines = scorecard.due_lines(self.conn, "S1", *YEAR, problems)
+        raised = review.actions(card, lines, problems)
+        self.assertEqual([(a.topic, a.cents) for a in raised],
+                         [("Wrong invoices", 6020), ("Late deliveries", None)])
+        self.assertEqual(raised[1].evidence,
+                         "1 of 4 lines came after the promised date or not at all")
 
     def test_delivery_four_ways(self):
         alpha = next(row for row in delivery.by_supplier(self.conn, *YEAR)

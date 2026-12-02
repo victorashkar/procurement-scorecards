@@ -93,6 +93,14 @@ The 240 are the units under way: 1,200 x 73 / 365.
 Beta's list price is 10% lower, its landed cost only 0.9% lower. Beta wins on lowest
 price, on landed cost and on best value (both suppliers have the neutral score).
 
+## What to raise with Alpha
+
+On time (0 points) and billing (0 points) are under 50 points; quality (91.58), fill
+(75) and price (90) are not. So two points, the one with money first:
+
+1. Wrong invoices: problems on 2 invoices for 2 lines, $20.20 + $40.00 = **$60.20**.
+2. Late deliveries: 1 of 4 lines came after the promised date.
+
 ## Delivery four ways (Alpha)
 
 | Line | Last delivery on time | Units in time | Accepted | In full | OTIF |

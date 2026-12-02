@@ -10,6 +10,21 @@
   {% if card.grade == "NR" and card.lines < min_lines %}Not rated: {{ min_lines }} lines are needed for a grade.{% endif %}
 </p>
 
+<h2>To raise at the next review</h2>
+{% if actions %}
+<table>
+  <thead><tr><th>Point</th><th>Evidence</th><th class="number">Money</th><th>Ask</th></tr></thead>
+  <tbody>
+  {% for action in actions %}
+    <tr><td>{{ action.topic }}</td><td>{{ action.evidence }}</td>
+      <td class="number">{{ "" if action.cents is none else action.cents | money }}</td><td>{{ action.ask }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p>Nothing: every metric earned at least {{ raise_below }} points and no bill is open.</p>{% endif %}
+<p class="hint">A metric under {{ raise_below }} points, any invoice with a three-way match problem and a falling score are raised.
+  Points with a dollar amount come first, largest first.</p>
+
 <h2>How the score was made</h2>
 <table>
   <thead><tr><th>Metric</th><th class="number">Measured</th><th class="number">0 points at</th><th class="number">100 points at</th>
