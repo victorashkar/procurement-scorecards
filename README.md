@@ -4,12 +4,14 @@ A Python, SQLite and Flask tool that reads purchase-order, receipt, invoice and 
 CSV files and answers four questions:
 
 1. **Supplier scorecards** - who delivers on time, in full, with good quality, at
-   the contract price, with correct bills?
-2. **Quote comparison** - which quote is cheapest once freight, duty, currency,
-   stock, rejects and payment terms are counted (total landed cost)?
-3. **Spend analysis** - where does the money go, why did it change, and how much is
-   bought outside existing contracts?
-4. **Three-way match** - which invoices do not agree with the order and the delivery?
+   the contract price, with correct bills, and what should be raised with them?
+2. **Quote comparison** - which quote is cheapest once freight, duty, Incoterm,
+   currency, stock, rejects and payment terms are counted (total landed cost), and
+   when should the volume be split between two suppliers?
+3. **Spend analysis** - where does the money go, why did it change, how far are prices
+   from contract and last year, and how much is bought outside existing contracts?
+4. **Three-way match** - which invoices, after credit notes, do not agree with the
+   order and the delivery (or, for a service, with the order alone)?
 
 **All data is synthetic.** `procurement/generate.py` makes it from a random seed.
 The companies, prices and exchange rates are invented.
@@ -31,10 +33,11 @@ login and runs on Flask's development server.
 |---|---|---|
 | Overview | totals, spend per month and category | period |
 | Spend | totals with ABC class, concentration, off-contract spend, the lines behind each total, why spend changed, price variance, Kraljic matrix | grouping, periods, standard price |
-| Suppliers | scores and grades, how each score was made, score per quarter, comparison with the cost ratio, delivery measured four ways (OTIF) | period, weights, cost per mistake |
+| Suppliers | scores and grades, how each score was made, points to raise at the next review, score per quarter, comparison with the cost ratio, delivery measured four ways (OTIF) | period, weights, cost per mistake |
 | Quotes | landed cost per quote, the winner by three methods, why, how firm it is, the cheapest split between two suppliers, and monthly order plans for uneven demand | volume, cost assumptions, weight of price, second-source share, monthly demand |
-| Invoices | three-way match problems and the order, receipts and bills behind each | tolerances |
+| Invoices | three-way match problems and the order, receipts, bills and credit notes behind each | tolerances |
 | Names | typed supplier names that need a person, with the closest suppliers | the link |
+| Data | loaded and refused rows, rows to check, the columns of each file | the files |
 
 Every table that a decision rests on can be downloaded as CSV, including the names left
 for review and the lines behind one supplier's score.
@@ -51,7 +54,8 @@ python -m procurement quotes RFQ001   # compare the quotes for one request
 ```
 
 `load` will not overwrite an old database; delete `procurement.db` first. Rows with
-problems are skipped and printed with the file name, line number and reason. Add
+problems are skipped and printed with the file name, line number and reason; rows that
+load but contradict other facts are printed as CHECK lines. Add
 `--help` after any command for its options.
 
 Tests: `python -m unittest discover -s tests -t .`
@@ -68,12 +72,13 @@ Benchmark: `python benchmark.py` (about a minute here) or add `--quick`.
 flowchart LR
     G[generate.py<br>synthetic CSVs] --> L[loader.py<br>parsing.py<br>check every row]
     L --> D[(SQLite<br>schema.sql)]
+    D --> C[checks.py<br>rows to check]
     D <--> N[names.py<br>link typed names<br>to suppliers]
     D --> M[matching.py<br>three-way match]
-    M -->|billing errors| S[scorecard.py<br>cost_ratio.py<br>trend.py]
+    M -->|billing errors| S[scorecard.py<br>cost_ratio.py<br>delivery.py<br>trend.py<br>review.py]
     D --> S
-    D --> P[spend.py<br>spend_change.py]
-    D --> Q[quotes.py<br>landed_cost.py<br>award.py<br>sensitivity.py]
+    D --> P[spend.py<br>spend_change.py<br>ppv.py<br>kraljic.py]
+    D --> Q[quotes.py<br>landed_cost.py<br>award.py<br>sensitivity.py<br>split.py<br>lot_sizing.py]
     S -->|reject rate, grade| Q
     M --> W[web/ and report.py]
     S --> W
