@@ -10,7 +10,7 @@
   <button>Plan</button>
 </form>
 <p class="hint">The months start as the units ordered in the last twelve months of the data; type a forecast instead to plan
-  ahead. Bought from {{ best.name }}, the lowest landed cost. An order costs {{ "${:,.2f}".format(order_cost) }} (staff time and
+  ahead. Bought from {{ best.name }}, the lowest landed cost{{ ' (it cannot deliver the whole year alone)' if best.blocked }}. An order costs {{ "${:,.2f}".format(order_cost) }} (staff time and
   freight per order); a unit left in stock at a month's end costs {{ "${:,.4f}".format(holding_cost) }} (price with duty x
   carrying rate / 12). No plan lets stock run out.</p>
 {% if not plans %}

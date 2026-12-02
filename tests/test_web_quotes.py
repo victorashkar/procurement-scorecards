@@ -77,6 +77,11 @@ class QuotePageTests(SampleTestCase):
         for bad in ("1,2,3", "a,b", "-1" + ",1" * 11):
             self.page(f"/quotes/RFQ001/lots?demand={bad}", status=400)
 
+    def test_order_plan_without_a_winner(self):
+        self.conn.execute("UPDATE quotes SET capacity = 1 WHERE rfq_id = 'RFQ001'")
+        self.conn.commit()
+        self.assertIn("cannot deliver the whole year alone", self.page("/quotes/RFQ001/lots"))
+
     def test_exported_parts_add_up(self):
         rows = self.exported("RFQ001")
         self.assertGreater(len(rows), 1)

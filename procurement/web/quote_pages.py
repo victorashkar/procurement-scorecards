@@ -108,14 +108,17 @@ def firmness(candidates, offers, annual, assume):
 
 @pages.get("/<rfq_id>/lots")
 def lots(rfq_id):
-    """Order plans for the last year's monthly demand, bought from the winner."""
+    """Order plans for the last year's monthly demand, bought from the winner, or
+    from the cheapest supplier not graded D when capacity leaves no winner."""
     rfq = find_rfq(rfq_id)
     _, assume, _ = asked(rfq)
     offers = quotes.compare(g.conn, rfq_id, cards(), assume)
-    best = quotes.recommend(offers)
+    best = quotes.recommend(offers) or next(
+        (offer for offer in offers if offer.grade != quotes.BLOCKED_GRADE), None)
     if best is None:
-        raise InputError("No supplier is recommended for this request, so there is no price or "
-                         "freight to plan orders with.")
+        return render_template("message.html", title="No order plan",
+                               text="Every supplier that quoted is graded D, so there is no "
+                                    "price or freight to plan orders with.")
     quote = next(q for q in quotes.read_quotes(g.conn, rfq_id) if q.quote_id == best.quote_id)
     months = lot_sizing.history(g.conn, rfq["item_id"], db.last_order(g.conn))
     demand = asked_demand([units for _, units in months])
