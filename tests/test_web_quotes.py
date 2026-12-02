@@ -29,6 +29,13 @@ class QuotePageTests(SampleTestCase):
             else:
                 self.assertIn("none is recommended", text)
 
+    def test_discount_terms_follow_the_capital_rate(self):
+        rfq_id = self.conn.execute("SELECT rfq_id FROM quotes WHERE discount_rate != '0'"
+                                   ).fetchone()[0]
+        self.assertIn("2/10 net", self.page(f"/quotes/{rfq_id}"))
+        self.assertIn(": pay early", self.page(f"/quotes/{rfq_id}?capital_rate=0.08"))
+        self.assertNotIn(": pay early", self.page(f"/quotes/{rfq_id}?capital_rate=0.9"))
+
     def test_exported_parts_add_up(self):
         rows = self.exported("RFQ001")
         self.assertGreater(len(rows), 1)

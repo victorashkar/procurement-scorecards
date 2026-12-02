@@ -337,6 +337,10 @@ class Generator:
             "duty_rate": self.random.choice(["0.025", "0.05", "0.075"]) if abroad else "0",
             "lead_time_days": self.random.randint(*((35, 70) if overseas else (5, 25))),
             "payment_days": supplier["payment_days"],
+            # Some home suppliers with 30 days or more offer 2% for paying within 10.
+            **({"discount_rate": "0.02", "discount_days": 10}
+               if not abroad and supplier["payment_days"] >= 30 and self.random.random() < 0.3
+               else {"discount_rate": "0", "discount_days": 0}),
         })
         for from_qty, factor in ((1, 1.0), (500, 0.96), (2000, 0.92)):
             self.tables["price_breaks"].append({

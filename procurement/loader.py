@@ -91,6 +91,8 @@ TABLES = {
         "duty_rate": ("duty_rate", parse_rate),
         "lead_time_days": ("lead_time_days", parse_count),
         "payment_days": ("payment_days", parse_count),
+        "discount_rate": ("discount_rate", parse_rate),
+        "discount_days": ("discount_days", parse_count),
     },
     "price_breaks": {
         "quote_id": ("quote_id", parse_text),
@@ -103,6 +105,8 @@ TABLES = {
 # Columns a file may leave out, and the value they then get.
 OPTIONAL = {
     ("items", "receipt_required"): "yes",
+    ("quotes", "discount_rate"): "0",
+    ("quotes", "discount_days"): "0",
 }
 
 

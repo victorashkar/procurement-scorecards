@@ -19,15 +19,32 @@ class QuoteTests(unittest.TestCase):
         self.add("Q1", "S1", cents=900, freight=50000, duty="0.05")
         self.add("Q2", "S2", cents=1000, freight=5000, duty="0")
 
-    def add(self, quote_id, supplier, cents, freight, duty, currency="USD"):
-        self.conn.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                          (quote_id, "RFQ1", supplier, currency, 1, 1, freight, 0, duty, 10, 30))
+    def add(self, quote_id, supplier, cents, freight, duty, currency="USD", discount="0",
+            discount_days=0):
+        self.conn.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (quote_id, "RFQ1", supplier, currency, 1, 1, freight, 0, duty, 10, 30,
+                           discount, discount_days))
         self.conn.execute("INSERT INTO price_breaks VALUES (?, 1, ?)", (quote_id, cents))
 
     def test_lowest_price_is_not_the_lowest_landed_cost(self):
         offers = quotes.compare(self.conn, "RFQ1")
         self.assertEqual(quotes.lowest_list_price(offers).quote_id, "Q1")
         self.assertEqual(quotes.recommend(offers).quote_id, "Q2")
+
+    def test_early_payment_discount_is_read_and_can_change_the_winner(self):
+        # Q3 lists $10.10, 1% above Q2, but gives 2% for paying within 10 days.
+        self.add("Q3", "S1", cents=1010, freight=5000, duty="0", discount="0.02",
+                 discount_days=10)
+        offers = {offer.quote_id: offer for offer in quotes.compare(self.conn, "RFQ1")}
+        q3 = next(q for q in quotes.read_quotes(self.conn, "RFQ1") if q.quote_id == "Q3")
+        self.assertEqual((q3.discount, q3.discount_days), (0.02, 10))
+        self.assertAlmostEqual(offers["Q3"].cost.terms,
+                               -offers["Q3"].cost.goods * (0.02 + 0.98 * 0.08 * 10 / 365))
+        self.assertEqual(quotes.recommend(list(offers.values())).quote_id, "Q3")
+        self.assertEqual(quotes.payment_terms(q3, 0.08),
+                         "2/10 net 30: pay early, skipping costs 37.2% a year")
+        self.assertEqual(quotes.payment_terms(q3, 0.50),
+                         "2/10 net 30: pay at net, skipping costs 37.2% a year")
 
     def test_gap_between_two_quotes_by_hand(self):
         q1, q2 = (landed_cost.cost_at(q, 1000, 100) for q in quotes.read_quotes(self.conn, "RFQ1"))

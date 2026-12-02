@@ -89,6 +89,12 @@ average, and lead time means more is always under way. The order size is searche
 each price tier around the economic order quantity (EOQ), where ordering and holding
 cost balance.
 
+Payment terms such as "2/10 net 30" offer 2% off for paying within 10 days instead of
+30. Skipping the discount means paying 2% to keep 98% of the money 20 days longer:
+0.02 / 0.98 x 365 / 20 = 37.2% a year, far above most companies' cost of money. The
+landed cost takes whichever is worth more: the discount plus 10 days of money, or 30
+days of money at the capital rate.
+
 **Award** (`award.py`), three ways:
 
 | Method | Chooses | Right for |

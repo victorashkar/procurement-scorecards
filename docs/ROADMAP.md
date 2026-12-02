@@ -38,7 +38,7 @@ first. Finished items are ticked and stay in the list.
 - [ ] Split award between two suppliers, with capacity limits
 - [ ] Order size: yearly EOQ next to lot sizing for uneven demand
 - [x] On time by line, by units and in full (OTIF), and when each is right
-- [ ] Early-payment discounts and what it costs to skip them
+- [x] Early-payment discounts and what it costs to skip them
 
 ## 4. Checkable
 

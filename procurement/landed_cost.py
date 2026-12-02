@@ -10,10 +10,13 @@ from collections import namedtuple
 
 # breaks: list of (from_qty, price in the quote's currency), lowest qty first.
 # All quote amounts are in the quote's currency; fx turns one unit of it to USD.
+# discount: share off the bill when paid within discount_days ("2/10 net 30"
+# is discount 0.02, discount_days 10, payment_days 30); 0 when none is offered.
 Quote = namedtuple(
     "Quote",
     "quote_id supplier_id fx min_qty multiple freight_order freight_unit "
-    "duty_rate lead_days payment_days breaks",
+    "duty_rate lead_days payment_days breaks discount discount_days",
+    defaults=(0.0, 0),
 )
 
 # Company-wide assumptions. Change them in one place.
@@ -54,10 +57,38 @@ def cost_at(quote, annual_qty, order_qty, reject_rate=0.0, assume=DEFAULTS):
     holding = stock_units * unit_usd * (1 + quote.duty_rate) * assume.carrying_rate
     rejects = goods * reject_rate * assume.reject_cost_share
     # Paying later is worth money to the buyer, so this one is negative.
-    terms = -goods * assume.capital_rate * quote.payment_days / 365
+    terms = -goods * terms_share(quote, assume.capital_rate)
     total = goods + freight + duty + ordering + holding + rejects + terms
     return Cost(order_qty, goods, freight, duty, ordering, holding, rejects, terms,
                 total, total / annual_qty)
+
+
+def terms_share(quote, capital_rate):
+    """What the payment terms are worth, as a share of the goods value.
+
+    Paying at the net date keeps the money for payment_days. Taking the discount
+    saves the discount and keeps the rest of the money for discount_days. The
+    buyer does whichever is worth more.
+    """
+    pay_late = capital_rate * quote.payment_days / 365
+    pay_early = quote.discount + (1 - quote.discount) * capital_rate * quote.discount_days / 365
+    return max(pay_late, pay_early) if quote.discount else pay_late
+
+
+def takes_discount(quote, capital_rate):
+    return quote.discount > 0 and terms_share(quote, capital_rate) > (
+        capital_rate * quote.payment_days / 365)
+
+
+def cost_of_skipping(discount, discount_days, payment_days):
+    """The yearly interest rate a buyer pays by not taking an early-payment discount.
+
+    Skipping 2/10 net 30 means paying 2% more to keep 98% of the money 20 days
+    longer: 0.02 / 0.98 x 365 / 20 = 37.2% a year. None if there are no extra days.
+    """
+    if payment_days <= discount_days:
+        return None
+    return discount / (1 - discount) * 365 / (payment_days - discount_days)
 
 
 def best_cost(quote, annual_qty, reject_rate=0.0, assume=DEFAULTS):

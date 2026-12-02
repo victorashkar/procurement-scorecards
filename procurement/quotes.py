@@ -59,6 +59,18 @@ def cost_gap(dearer, cheaper):
     return sorted(gaps, key=lambda gap: -abs(gap[1]))
 
 
+def payment_terms(quote, capital_rate):
+    """The terms in the usual short form, and what the buyer does with them."""
+    if not quote.discount:
+        return f"net {quote.payment_days}"
+    terms = f"{quote.discount * 100:g}/{quote.discount_days} net {quote.payment_days}"
+    skipping = landed_cost.cost_of_skipping(quote.discount, quote.discount_days,
+                                            quote.payment_days)
+    rate = "" if skipping is None else f", skipping costs {skipping * 100:.1f}% a year"
+    choice = "pay early" if landed_cost.takes_discount(quote, capital_rate) else "pay at net"
+    return f"{terms}: {choice}{rate}"
+
+
 def reject_rate(card):
     if card is None or card.grade == "NR" or card.metrics["quality"] is None:
         return DEFAULT_REJECT_RATE
@@ -84,5 +96,6 @@ def read_quotes(conn, rfq_id):
             freight_order=row["freight_order_cents"] / 100,
             freight_unit=row["freight_unit_cents"] / 100,
             duty_rate=float(row["duty_rate"]), lead_days=row["lead_time_days"],
-            payment_days=row["payment_days"], breaks=breaks))
+            payment_days=row["payment_days"], breaks=breaks,
+            discount=float(row["discount_rate"]), discount_days=row["discount_days"]))
     return quotes

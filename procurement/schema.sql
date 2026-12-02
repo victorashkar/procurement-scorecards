@@ -1,5 +1,5 @@
 -- Raise this number with every change of the tables; db.py refuses other versions.
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 
 -- Money columns end in _cents and hold whole cents. Dates are ISO text.
 
@@ -79,7 +79,10 @@ CREATE TABLE quotes (
     freight_unit_cents      INTEGER NOT NULL,
     duty_rate               TEXT NOT NULL,
     lead_time_days          INTEGER NOT NULL,
-    payment_days            INTEGER NOT NULL
+    payment_days            INTEGER NOT NULL,
+    -- "2/10 net 30": discount 0.02 if paid within 10 days, else 30 days to pay.
+    discount_rate           TEXT NOT NULL DEFAULT '0',
+    discount_days           INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE price_breaks (

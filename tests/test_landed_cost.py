@@ -28,6 +28,29 @@ class CostTests(unittest.TestCase):
         self.assertAlmostEqual(cost.total, 10000 + 1000 + 500 + 750 + 525 + 100 - 160)
         self.assertAlmostEqual(cost.per_unit, cost.total / 1000)
 
+    def test_discount_is_taken_when_it_is_worth_more_than_the_wait(self):
+        # 2/10 net 30 at 8%: early is 0.02 + 0.98 x 0.08 x 10 / 365, late 0.08 x 30 / 365.
+        q = quote(payment_days=30, discount=0.02, discount_days=10)
+        cost = lc.cost_at(q, 1000, 100)
+        self.assertAlmostEqual(cost.terms, -10000 * (0.02 + 0.98 * 0.08 * 10 / 365))
+        self.assertTrue(lc.takes_discount(q, 0.08))
+
+    def test_discount_is_skipped_when_money_is_dear(self):
+        # At 50% a year, 20 more days are worth 2.7%, more than the 2% discount.
+        q = quote(payment_days=30, discount=0.02, discount_days=10)
+        self.assertFalse(lc.takes_discount(q, 0.50))
+        self.assertAlmostEqual(lc.terms_share(q, 0.50), 0.5 * 30 / 365)
+
+    def test_no_discount_keeps_the_plain_terms(self):
+        q = quote(payment_days=73)
+        self.assertAlmostEqual(lc.terms_share(q, 0.08), 0.016)
+        self.assertFalse(lc.takes_discount(q, 0.08))
+
+    def test_cost_of_skipping_by_hand(self):
+        self.assertAlmostEqual(lc.cost_of_skipping(0.02, 10, 30), 0.02 / 0.98 * 365 / 20)
+        self.assertAlmostEqual(lc.cost_of_skipping(0.01, 10, 30), 0.1843, places=4)
+        self.assertIsNone(lc.cost_of_skipping(0.02, 30, 30))
+
     def test_price_breaks_start_at_their_quantity(self):
         q = quote(breaks=[(1, 10.0), (500, 9.0)])
         self.assertEqual([lc.price_at(q, n) for n in (1, 499, 500, 900)], [10, 10, 9, 9])
