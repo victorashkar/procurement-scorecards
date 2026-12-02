@@ -114,6 +114,21 @@ Payment terms such as "2/10 net 30" offer 2% off for paying within 10 days inste
 landed cost takes whichever is worth more: the discount plus 10 days of money, or 30
 days of money at the capital rate.
 
+The EOQ assumes the same demand every day. When demand is uneven by month,
+`lot_sizing.py` plans the orders four ways, each paying the cost of an order and, for
+every unit still in stock at a month's end, a twelfth of the yearly carrying rate:
+
+| Method | Rule | Right for |
+|---|---|---|
+| Lot for lot | order each month what it needs | cheap orders, expensive or perishable stock |
+| Fixed EOQ | whole EOQs of the average month, when stock would run short | steady demand, fixed pallet sizes |
+| Silver-Meal | cover months ahead while the cost per month covered falls | uneven demand with a rule a person can follow |
+| Wagner-Whitin | try every way of grouping months (dynamic programming) | the cheapest plan for a known forecast |
+
+Wagner-Whitin is never beaten for the demand it was given; a test checks that on 200
+random cases. The page starts from the last twelve months of orders for the item and
+lets the buyer type a forecast instead.
+
 **Award** (`award.py`), three ways:
 
 | Method | Chooses | Right for |

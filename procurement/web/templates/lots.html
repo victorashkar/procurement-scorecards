@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ rfq.rfq_id }} order plan{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('quotes.detail', rfq_id=rfq.rfq_id, **links) }}">{{ rfq.rfq_id }}</a></p>
+<h1>Order plan for uneven demand: {{ rfq.description }}</h1>
+<form class="filters">
+  <label>Units a month, {{ months[0] }} to {{ months[-1] }}
+    <input name="demand" size="60" value="{{ demand | join(', ') }}"></label>
+  {% for name, value in links.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button>Plan</button>
+</form>
+<p class="hint">The months start as the units ordered in the last twelve months of the data; type a forecast instead to plan
+  ahead. Bought from {{ best.name }}, the lowest landed cost. An order costs {{ "${:,.2f}".format(order_cost) }} (staff time and
+  freight per order); a unit left in stock at a month's end costs {{ "${:,.4f}".format(holding_cost) }} (price with duty x
+  carrying rate / 12). No plan lets stock run out.</p>
+{% if not plans %}
+<p class="notice">No demand in these months, so nothing needs ordering.</p>
+{% else %}
+<table>
+  <thead><tr><th>Method</th>{% for month in months %}<th class="number">{{ month[5:] }}</th>{% endfor %}
+    <th class="number">Orders</th><th class="number">Ordering</th><th class="number">Holding</th><th class="number">Total</th></tr></thead>
+  <tbody>
+    <tr class="total"><td>Demand</td>{% for units in demand %}<td class="number">{{ units }}</td>{% endfor %}<td colspan="4"></td></tr>
+  {% for plan in plans %}
+    <tr><td>{{ plan.method }}</td>{% for units in plan.orders %}<td class="number">{{ units or "" }}</td>{% endfor %}
+      <td class="number">{{ plan.orders | select | list | length }}</td>
+      <td class="number">{{ "${:,.0f}".format(plan.ordering) }}</td><td class="number">{{ "${:,.0f}".format(plan.holding) }}</td>
+      <td class="number"><strong>{{ "${:,.0f}".format(plan.total) }}</strong></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Method</th><th>Rule</th><th>Right for</th></tr></thead>
+  <tbody>
+    <tr><td>Lot for lot</td><td>order each month what it needs</td><td>expensive or perishable items, cheap orders</td></tr>
+    <tr><td>Fixed EOQ</td><td>order the EOQ of the average month</td><td>steady demand; a fixed size suits suppliers and pallets</td></tr>
+    <tr><td>Silver-Meal</td><td>cover months ahead while the cost per month falls</td><td>uneven demand when a simple rule is wanted; usually close to the best</td></tr>
+    <tr><td>Wagner-Whitin</td><td>tries every way to group months</td><td>the cheapest plan for a known forecast; it changes when the forecast does</td></tr>
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

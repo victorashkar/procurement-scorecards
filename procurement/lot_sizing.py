@@ -90,6 +90,26 @@ def wagner_whitin(demand, order_cost, holding_cost):
     return orders
 
 
+def months_before(last_day, count=12):
+    """The count calendar months up to and including the month of last_day."""
+    year, month = int(last_day[:4]), int(last_day[5:7])
+    found = []
+    for _ in range(count):
+        found.append(f"{year:04d}-{month:02d}")
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    return found[::-1]
+
+
+def history(conn, item_id, last_day, count=12):
+    """[(month, units ordered)] of an item over the months up to last_day."""
+    months = months_before(last_day, count)
+    units = dict(conn.execute(
+        "SELECT substr(order_date, 1, 7), sum(quantity) FROM po_lines WHERE item_id = ? "
+        "AND substr(order_date, 1, 7) BETWEEN ? AND ? GROUP BY 1",
+        (item_id, months[0], months[-1])))
+    return [(month, units.get(month, 0)) for month in months]
+
+
 def compare(demand, order_cost, holding_cost):
     """A Plan per method, cheapest first; Wagner-Whitin is never beaten."""
     plans = [

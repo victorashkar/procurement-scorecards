@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 import unittest
 
 from procurement import db, quotes, scorecard
@@ -61,6 +62,20 @@ class QuotePageTests(SampleTestCase):
         text = self.page(f"/quotes/{rfq_id}")
         self.assertIn("split because no single supplier can deliver it all", text)
         self.assertIn("none is recommended", text)
+
+    def test_order_plan_for_uneven_demand(self):
+        text = self.page("/quotes/RFQ001/lots")
+        self.assertIn("Wagner-Whitin", text)
+        demand = "0,0,500,0,0,0,0,0,0,0,0,500"
+        text = self.page(f"/quotes/RFQ001/lots?demand={demand}")
+        self.assertIn("0, 0, 500, 0", text)
+        totals = [float(t.replace(",", "")) for t in
+                  re.findall(r"<td class=\"number\"><strong>\$([\d,]+)</strong>", text)]
+        self.assertEqual(len(totals), 4)
+        self.assertEqual(totals, sorted(totals))
+        self.assertIn("nothing needs ordering", self.page("/quotes/RFQ001/lots?demand=" + "0," * 11 + "0"))
+        for bad in ("1,2,3", "a,b", "-1" + ",1" * 11):
+            self.page(f"/quotes/RFQ001/lots?demand={bad}", status=400)
 
     def test_exported_parts_add_up(self):
         rows = self.exported("RFQ001")

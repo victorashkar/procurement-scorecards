@@ -2,10 +2,19 @@
 
 from flask import Blueprint, abort, g, render_template, request
 
-from procurement import award, db, landed_cost, quotes, scorecard, sensitivity, split
+from procurement import (
+    award,
+    db,
+    landed_cost,
+    lot_sizing,
+    quotes,
+    scorecard,
+    sensitivity,
+    split,
+)
 from procurement.web import charts
 from procurement.web.export import csv_file
-from procurement.web.inputs import number, whole_number
+from procurement.web.inputs import InputError, number, whole_number
 
 pages = Blueprint("quotes", __name__, url_prefix="/quotes")
 
@@ -95,6 +104,45 @@ def firmness(candidates, offers, annual, assume):
     cuts = {c.quote.quote_id: sensitivity.target_cut(c, annual, target, assume)
             for c in candidates}
     return cuts, sensitivity.tipping_points(candidates, annual, assume)
+
+
+@pages.get("/<rfq_id>/lots")
+def lots(rfq_id):
+    """Order plans for the last year's monthly demand, bought from the winner."""
+    rfq = find_rfq(rfq_id)
+    _, assume, _ = asked(rfq)
+    offers = quotes.compare(g.conn, rfq_id, cards(), assume)
+    best = quotes.recommend(offers)
+    if best is None:
+        raise InputError("No supplier is recommended for this request, so there is no price or "
+                         "freight to plan orders with.")
+    quote = next(q for q in quotes.read_quotes(g.conn, rfq_id) if q.quote_id == best.quote_id)
+    months = lot_sizing.history(g.conn, rfq["item_id"], db.last_order(g.conn))
+    demand = asked_demand([units for _, units in months])
+    order_cost = assume.order_cost + quote.freight_order * quote.fx
+    unit_usd = best.cost.goods / rfq["annual_qty"]  # at the order size of the landed cost
+    holding_cost = (unit_usd * (1 + landed_cost.buyer_duty_rate(quote))
+                    * assume.carrying_rate / 12)
+    plans = lot_sizing.compare(demand, order_cost, holding_cost) if any(demand) else []
+    return render_template(
+        "lots.html", rfq=rfq, best=best, months=[month for month, _ in months], demand=demand,
+        order_cost=order_cost, holding_cost=holding_cost, plans=plans, assume=assume,
+        links={**assume._asdict()})
+
+
+def asked_demand(history):
+    """Twelve monthly quantities typed with commas, or the history."""
+    text = request.args.get("demand", "").strip()
+    if not text:
+        return history
+    try:
+        demand = [int(part.replace(" ", "")) for part in text.split(",")]
+    except ValueError:
+        raise InputError(f"Demand must be 12 whole numbers with commas between, not {text!r}."
+                         ) from None
+    if len(demand) != 12 or min(demand) < 0:
+        raise InputError("Demand must be 12 whole numbers of 0 or more, one a month.")
+    return demand
 
 
 @pages.get("/<rfq_id>.csv")

@@ -79,6 +79,8 @@
 {% if not best %}
 <p class="notice">Every supplier that quoted is graded D or cannot deliver the whole volume, so none is recommended alone.</p>
 {% else %}
+<p><a href="{{ url_for('quotes.lots', rfq_id=rfq.rfq_id, **links) }}">Plan monthly orders from {{ best.name }} for uneven demand</a></p>
+
 <h2>Who wins, by method</h2>
 <table>
   <thead><tr><th>Method</th><th>Supplier</th><th>Because</th></tr></thead>

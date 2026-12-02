@@ -30,7 +30,7 @@ jobs:
           curl -sSf -o /dev/null -X POST -d "lines=500&suppliers=16" http://127.0.0.1:8000/data/sample
           curl -sSf http://127.0.0.1:8000/ | grep -q "synthetic data"
           for page in spend/ spend/change spend/ppv spend/kraljic suppliers/ suppliers/S001 \
-                      suppliers/methods suppliers/delivery quotes/ quotes/RFQ001 invoices/ \
+                      suppliers/methods suppliers/delivery quotes/ quotes/RFQ001 quotes/RFQ001/lots invoices/ \
                       invoices/L000001 names/ spend/spend.csv suppliers/methods.csv \
                       names/review.csv; do
             echo "$page"

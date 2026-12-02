@@ -2,6 +2,7 @@ import random
 import unittest
 
 from procurement import lot_sizing as lots
+from tests.helpers import add_po, empty_db
 
 # Worked by hand: order cost $100, holding $1 per unit per month.
 DEMAND = [50, 60, 70, 10]
@@ -46,6 +47,18 @@ class LotSizingTests(unittest.TestCase):
         self.assertEqual(found["Fixed EOQ"].orders, [50, 0, 0, 0])
         self.assertEqual(found["Wagner-Whitin"].total, 100)
         self.assertEqual(found["Lot for lot"].ordering, 200)
+
+    def test_history_by_month_with_empty_months(self):
+        self.assertEqual(lots.months_before("2025-02-14", 3), ["2024-12", "2025-01", "2025-02"])
+        conn = empty_db()
+        self.addCleanup(conn.close)
+        add_po(conn, "L1", quantity=30, ordered="2024-12-03")
+        add_po(conn, "L2", quantity=20, ordered="2024-12-30")
+        add_po(conn, "L3", quantity=40, ordered="2025-02-01")
+        add_po(conn, "L4", quantity=99, ordered="2025-03-01")  # after the window
+        add_po(conn, "L5", item="I2", quantity=99, ordered="2025-01-01")
+        self.assertEqual(lots.history(conn, "I1", "2025-02-14", 3),
+                         [("2024-12", 50), ("2025-01", 0), ("2025-02", 40)])
 
     def test_running_short_is_refused(self):
         with self.assertRaisesRegex(ValueError, "runs out"):

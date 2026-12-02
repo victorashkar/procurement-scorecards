@@ -32,7 +32,7 @@ login and runs on Flask's development server.
 | Overview | totals, spend per month and category | period |
 | Spend | totals with ABC class, concentration, off-contract spend, the lines behind each total, why spend changed, price variance, Kraljic matrix | grouping, periods, standard price |
 | Suppliers | scores and grades, how each score was made, score per quarter, comparison with the cost ratio, delivery measured four ways (OTIF) | period, weights, cost per mistake |
-| Quotes | landed cost per quote, the winner by three methods, why, how firm it is, and the cheapest split between two suppliers | volume, cost assumptions, weight of price, second-source share |
+| Quotes | landed cost per quote, the winner by three methods, why, how firm it is, the cheapest split between two suppliers, and monthly order plans for uneven demand | volume, cost assumptions, weight of price, second-source share, monthly demand |
 | Invoices | three-way match problems and the order, receipts and bills behind each | tolerances |
 | Names | typed supplier names that need a person, with the closest suppliers | the link |
 
