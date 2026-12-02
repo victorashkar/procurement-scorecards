@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from procurement import db, generate, names, workspace
+from procurement import db, generate, names, settings, workspace
 
 
 class WorkspaceTests(unittest.TestCase):
@@ -57,6 +57,14 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual({row[0] for row in conn.execute(
             "SELECT DISTINCT supplier_id FROM po_lines WHERE supplier_name = ?", typed[0])},
             {"S002"})
+
+    def test_saved_settings_survive_a_new_load(self):
+        self.build(40)
+        conn = db.connect(self.db)
+        settings.save(conn, "quotes", {"order_cost": "90"})
+        conn.close()
+        self.build(25)
+        self.assertEqual(settings.everything(self.opened()), [("order_cost", "90")])
 
     def test_decision_about_a_name_that_is_gone_is_dropped(self):
         self.build(40)

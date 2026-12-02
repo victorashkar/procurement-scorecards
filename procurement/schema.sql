@@ -1,5 +1,5 @@
 -- Raise this number with every change of the tables; db.py refuses other versions.
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 
 -- Money columns end in _cents and hold whole cents. Dates are ISO text.
 
@@ -122,4 +122,10 @@ CREATE TABLE rejected_rows (
 CREATE TABLE name_decisions (
     supplier_name  TEXT PRIMARY KEY,
     supplier_id    TEXT REFERENCES suppliers
+);
+
+-- Inputs a person saved as defaults on a page (settings.py).
+CREATE TABLE settings (
+    name   TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
 );

@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 SCHEMA = Path(__file__).with_name("schema.sql")
-VERSION = 6
+VERSION = 7
 
 
 def create(path=":memory:"):

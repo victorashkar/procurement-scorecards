@@ -4,7 +4,7 @@ import os
 from collections import namedtuple
 from pathlib import Path
 
-from procurement import db, loader, names
+from procurement import db, loader, names, settings
 
 # A folder may hold this file to say where its data comes from. The generator
 # writes one, so reports on made-up data say so.
@@ -20,9 +20,9 @@ def build(db_path, folder):
     The work happens in a file next to it, so a failed load leaves whatever was
     at db_path untouched. Supplier names a person decided in the old database
     are decided the same way in the new one, as long as the typed name and the
-    chosen supplier are still there.
+    chosen supplier are still there. Saved settings are kept as they were.
     """
-    earlier = old_decisions(db_path)
+    decisions, saved = earlier_choices(db_path)
     part = Path(f"{db_path}.part")
     part.unlink(missing_ok=True)
     conn = db.create(part)
@@ -31,7 +31,9 @@ def build(db_path, folder):
         conn.executemany("INSERT INTO rejected_rows VALUES (?, ?, ?)", rejected)
         conn.execute("INSERT INTO load_source VALUES (?)", (read_source(folder),))
         matches = names.link_po_lines(conn)
-        kept = names.reapply(conn, earlier)
+        kept = names.reapply(conn, decisions)
+        conn.executemany("INSERT INTO settings VALUES (?, ?)", saved)
+        conn.commit()
     except Exception:
         conn.close()
         part.unlink()
@@ -41,16 +43,18 @@ def build(db_path, folder):
     return Loaded(counts, rejected, matches, kept)
 
 
-def old_decisions(db_path):
-    """[(typed name, supplier_id or None)] decided in the database at db_path."""
+def earlier_choices(db_path):
+    """What a person chose in the database at db_path: ([(typed name, supplier_id
+    or None)], [(setting, value)])."""
     if not Path(db_path).exists():
-        return []
+        return [], []
     try:
         conn = db.connect(db_path)
-    except ValueError:  # another version; its decisions cannot be trusted
-        return []
+    except ValueError:  # another version; its choices cannot be trusted
+        return [], []
     try:
-        return conn.execute("SELECT supplier_name, supplier_id FROM name_decisions").fetchall()
+        decisions = conn.execute("SELECT supplier_name, supplier_id FROM name_decisions")
+        return decisions.fetchall(), settings.everything(conn)
     finally:
         conn.close()
 
