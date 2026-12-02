@@ -37,7 +37,7 @@ first. Finished items are ticked and stay in the list.
 - [ ] Supply risk that a person can correct per category
 - [ ] Split award between two suppliers, with capacity limits
 - [ ] Order size: yearly EOQ next to lot sizing for uneven demand
-- [ ] On time by line, by units and in full (OTIF), and when each is right
+- [x] On time by line, by units and in full (OTIF), and when each is right
 - [ ] Early-payment discounts and what it costs to skip them
 
 ## 4. Checkable

@@ -2,7 +2,7 @@
 
 from flask import Blueprint, abort, g, render_template, request
 
-from procurement import cost_ratio, db, matching, scorecard, trend
+from procurement import cost_ratio, db, delivery, matching, scorecard, trend
 from procurement.web import charts
 from procurement.web.export import csv_file
 from procurement.web.inputs import InputError, number, period, whole_number
@@ -10,6 +10,7 @@ from procurement.web.inputs import InputError, number, period, whole_number
 pages = Blueprint("suppliers", __name__, url_prefix="/suppliers")
 
 QUARTER_LINES = 3  # a quarter with fewer lines gets no point in the trend
+CHART_ROWS = 12
 
 METRIC_NAMES = {"on_time": "On time", "quality": "Quality", "fill": "Fill",
                 "price": "Over contract", "billing": "Clean bills"}
@@ -83,6 +84,30 @@ def methods():
         links={**link_values(chosen, rules), "min_lines": minimum})
 
 
+DELIVERY_NAMES = {"on_time_lines": "On time, by line", "on_time_units": "On time, by units",
+                  "in_full": "In full", "otif": "OTIF"}
+
+
+@pages.get("/delivery")
+def deliveries():
+    chosen = period(request.args, db.period(g.conn))
+    rows = delivery.by_supplier(g.conn, *chosen)
+    gaps = sorted(rows, key=lambda row: row.otif - row.on_time_lines)[:CHART_ROWS]
+    return render_template(
+        "delivery.html", period=chosen, rows=rows, names=DELIVERY_NAMES,
+        chart=charts.bars([(row.name, row.on_time_lines - row.otif, None) for row in gaps],
+                          lambda share: f"{share * 100:.1f} points"))
+
+
+@pages.get("/delivery.csv")
+def export_deliveries():
+    chosen = period(request.args, db.period(g.conn))
+    return csv_file("supplier_delivery", ["supplier_id", "supplier", "lines", *DELIVERY_NAMES], [
+        (row.supplier_id, row.name, row.lines, *(round(getattr(row, name), 6)
+                                                 for name in DELIVERY_NAMES))
+        for row in delivery.by_supplier(g.conn, *chosen)])
+
+
 @pages.get("/<supplier_id>")
 def detail(supplier_id):
     chosen, rules, minimum, problems, cards = asked_cards()
@@ -91,11 +116,14 @@ def detail(supplier_id):
         abort(404)
     history = trend.by_supplier(g.conn, *chosen, problems, rules, QUARTER_LINES)
     history = history.get(supplier_id, [])
+    measured = next((row for row in delivery.by_supplier(g.conn, *chosen)
+                     if row.supplier_id == supplier_id), None)
     return render_template(
         "supplier.html", history=history, drop=trend.drop(history), quarter_lines=QUARTER_LINES,
         trend_chart=charts.line([(q.quarter, q.score) for q in history],
                                 lambda score: f"{score:.0f}", 0, 100),
         period=chosen, card=card, parts=scorecard.explain(card, rules),
+        delivery=measured, delivery_names=DELIVERY_NAMES,
         metric_names=METRIC_NAMES, min_lines=minimum,
         links={**link_values(chosen, rules), "min_lines": minimum},
         lines=scorecard.due_lines(g.conn, supplier_id, *chosen, problems))

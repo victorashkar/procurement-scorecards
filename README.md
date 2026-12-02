@@ -31,7 +31,7 @@ login and runs on Flask's development server.
 |---|---|---|
 | Overview | totals, spend per month and category | period |
 | Spend | totals with ABC class, concentration, off-contract spend, the lines behind each total, why spend changed, price variance, Kraljic matrix | grouping, periods, standard price |
-| Suppliers | scores and grades, how each score was made, score per quarter, comparison with the cost ratio | period, weights, cost per mistake |
+| Suppliers | scores and grades, how each score was made, score per quarter, comparison with the cost ratio, delivery measured four ways (OTIF) | period, weights, cost per mistake |
 | Quotes | landed cost per quote, the winner by three methods, why, and how firm it is | volume, cost assumptions, weight of price |
 | Invoices | three-way match problems and the order, receipts and bills behind each | tolerances |
 | Names | typed supplier names that need a person, with the closest suppliers | the link |
@@ -169,8 +169,8 @@ How to read this:
   fixed rate each.
 - Duty is charged on the goods price only. Safety stock, tooling costs and taxes
   are not modelled. Incoterms are not read: freight and duty are taken as quoted.
-- On time looks at the last delivery only: a line that arrived 90% on the day and
-  10% a day later is late.
+- The scorecard's on time looks at the last delivery only: a line that arrived 90% on
+  the day and 10% a day later is late. The Delivery page shows the measure by units.
 - Returns after acceptance are not handled. A credit note must name the PO line it
   corrects. A service is checked against the order only, so work billed but never done
   is not caught.

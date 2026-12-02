@@ -38,6 +38,26 @@ class SupplierPageTests(SampleTestCase):
         self.assertAlmostEqual(sum(map(float, earned)), float(rated["score"]), delta=0.3)
         self.assertEqual(text.count('href="/invoices/L'), int(rated["lines"]))
 
+    def test_delivery_page_and_export(self):
+        text = self.page("/suppliers/delivery")
+        response = self.client.get("/suppliers/delivery.csv")
+        rows = list(csv.DictReader(io.StringIO(response.text)))
+        self.assertGreater(len(rows), 20)
+        for row in rows:
+            self.assertIn(f"/suppliers/{row['supplier_id']}?", text)
+            self.assertLessEqual(float(row["otif"]),
+                                 min(float(row["on_time_lines"]), float(row["in_full"])))
+        on_time = {row["supplier_id"]: row["on_time"] for row in self.exported()}
+        for row in rows:
+            self.assertAlmostEqual(float(row["on_time_lines"]), float(on_time[row["supplier_id"]]),
+                                   places=5)
+        self.assertIn("No goods were due",
+                      self.page("/suppliers/delivery?start=1990-01-01&end=1990-12-31"))
+
+    def test_detail_shows_the_four_delivery_measures(self):
+        rated = next(row for row in self.exported() if row["on_time"])
+        self.assertIn("OTIF", self.page(f"/suppliers/{rated['supplier_id']}"))
+
     def test_supplier_below_the_minimum_is_not_rated(self):
         supplier_id = self.exported()[0]["supplier_id"]
         self.assertIn("1000 lines are needed",

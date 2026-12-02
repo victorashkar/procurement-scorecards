@@ -36,6 +36,15 @@
 <p class="hint">Points rise in a straight line from the 0-point value to the 100-point value.
   Adds to score = points x weight used.</p>
 
+<h2>Delivery measured four ways</h2>
+{% if delivery %}
+<table>
+  <thead><tr>{% for label in delivery_names.values() %}<th class="number">{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody><tr>{% for name in delivery_names %}<td class="number">{{ delivery[name] | percent }}</td>{% endfor %}</tr></tbody>
+</table>
+<p class="hint"><a href="{{ url_for('suppliers.deliveries', start=period.start, end=period.end) }}">What each measure counts</a>.</p>
+{% else %}<p>No goods were due from this supplier in the period.</p>{% endif %}
+
 <h2>Score per quarter</h2>
 {% if drop is not none %}<p class="error" role="alert">The score fell by {{ "%.1f" | format(drop) }} points in the latest quarter that has one.</p>{% endif %}
 {% if history %}

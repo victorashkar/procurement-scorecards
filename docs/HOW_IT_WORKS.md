@@ -71,6 +71,13 @@ inputs on the page.
 | Right for | regular reviews, the same standard for all | asking if a cheaper supplier is really cheaper |
 | Weak point | weights are an opinion | a late small order counts as much as a late big one, so small-order suppliers look bad |
 
+`delivery.py` measures delivery four ways. On time by line is what the scorecard uses.
+On time by units gives credit for the part that came on time, which is fairer to a
+supplier who ships 90% on the day. In full asks whether the accepted units reached the
+order at all. OTIF (on time in full) needs the whole order accepted by the promised
+date, so it is never above the other two line measures; a factory that stops when one
+part is missing should look at OTIF.
+
 `trend.py` scores each calendar quarter and warns when the latest one with a score is 10
 or more points below the one before.
 

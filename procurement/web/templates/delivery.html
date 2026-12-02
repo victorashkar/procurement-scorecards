@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Delivery{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('suppliers.show', start=period.start, end=period.end) }}">Supplier scorecards</a></p>
+<h1>Delivery measured four ways</h1>
+<form class="filters">
+  {% include "_period.html" %}
+  <button>Show</button>
+  <a href="{{ url_for('suppliers.export_deliveries', start=period.start, end=period.end) }}">Download CSV</a>
+</form>
+<table>
+  <thead><tr><th>Measure</th><th>Counts</th><th>Right for</th></tr></thead>
+  <tbody>
+    <tr><td>On time, by line</td><td>lines whose last delivery came by the promised date</td><td>the scorecard: one standard that is easy to check</td></tr>
+    <tr><td>On time, by units</td><td>ordered units that arrived by the promised date</td><td>suppliers who ship most on time and the rest later; fairer to them</td></tr>
+    <tr><td>In full</td><td>lines whose accepted units reached the order by the end of the period</td><td>stock-outs caused by short or rejected deliveries</td></tr>
+    <tr><td>OTIF</td><td>lines with the whole order accepted by the promised date</td><td>production lines that stop when anything is missing; the strictest</td></tr>
+  </tbody>
+</table>
+<p class="hint">Goods only: a service has nothing to deliver. A line that never arrived is late and not in full.</p>
+{% if not rows %}
+<p class="notice">No goods were due from a linked supplier in this period.</p>
+{% else %}
+<h2>Where OTIF falls furthest below on time by line</h2>
+{{ chart }}
+<p class="hint">The gap is made of lines that came on time but short, or with rejected units.</p>
+<table>
+  <thead><tr><th>Supplier</th><th class="number">Lines</th>{% for label in names.values() %}<th class="number">{{ label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td><a href="{{ url_for('suppliers.detail', supplier_id=row.supplier_id, start=period.start, end=period.end) }}">{{ row.name }}</a></td>
+      <td class="number">{{ row.lines }}</td>
+      {% for name in names %}<td class="number">{{ row[name] | percent }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

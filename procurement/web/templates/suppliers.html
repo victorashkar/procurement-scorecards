@@ -12,6 +12,7 @@
   <button>Show</button>
   <a href="{{ url_for('suppliers.export', **links) }}">Download CSV</a>
   <a href="{{ url_for('suppliers.methods', **links) }}">Compare with the cost ratio</a>
+  <a href="{{ url_for('suppliers.deliveries', start=period.start, end=period.end) }}">Delivery four ways</a>
 </form>
 <p class="hint">Weights need not add up to 100; they are compared with each other. A supplier with fewer lines
   than needed is shown as NR (not rated). Click a supplier to see how its score was made.</p>
