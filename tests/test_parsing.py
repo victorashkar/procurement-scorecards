@@ -42,6 +42,13 @@ class NumberTests(unittest.TestCase):
             with self.subTest(bad), self.assertRaises(ValueError):
                 parsing.parse_quantity(bad)
 
+    def test_credit_quantity_may_be_negative_but_not_zero(self):
+        self.assertEqual(parsing.parse_credit_quantity(" -1,200"), -1200)
+        self.assertEqual(parsing.parse_credit_quantity("40"), 40)
+        for bad in ("0", "-0", "--3", "-", "-2.5"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                parsing.parse_credit_quantity(bad)
+
     def test_count_allows_zero(self):
         self.assertEqual(parsing.parse_count("0"), 0)
 

@@ -53,7 +53,7 @@ def match_all(conn, tolerances=TOLERANCES):
     return problems
 
 
-LineFacts = namedtuple("LineFacts", "po receipts invoices problems")
+LineFacts = namedtuple("LineFacts", "po receipts invoices bills problems")
 
 
 def line_facts(conn, po_line_id, tolerances=TOLERANCES):
@@ -69,42 +69,74 @@ def line_facts(conn, po_line_id, tolerances=TOLERANCES):
                             "ORDER BY invoice_date, invoice_id", (po_line_id,)).fetchall()
     accepted = sum(r["quantity"] - r["rejected"] for r in receipts) if receipts else None
     problems = match_line(po, accepted, invoices, tolerances) if invoices else []
-    return LineFacts(po, receipts, invoices, problems)
+    return LineFacts(po, receipts, invoices, sort_bills(invoices, accepted), problems)
 
 
 def match_line(po, accepted, invoices, tolerances):
     """Check one PO line. accepted is None when nothing was received at all."""
     line, po_cents = po["po_line_id"], po["unit_price_cents"]
+    bills = sort_bills(invoices, accepted)
     if accepted is None:
-        return [Problem(line, NO_RECEIPT, value(inv), inv["invoice_id"]) for inv in invoices]
+        return [Problem(line, NO_RECEIPT, value(bill), bill["invoice_id"])
+                for bill in bills.unique + bills.repeats]
 
-    problems = []
-    unique = []
-    for invoice in invoices:
-        billed = sum(earlier["quantity"] for earlier in unique)
-        over_billed = billed + invoice["quantity"] > accepted
-        if any(is_repeat(invoice, earlier, over_billed) for earlier in unique):
-            problems.append(Problem(line, DUPLICATE, value(invoice), invoice["invoice_id"]))
-        else:
-            unique.append(invoice)
-
-    for invoice in unique:
+    problems = [Problem(line, DUPLICATE, value(bill), bill["invoice_id"])
+                for bill in bills.repeats]
+    for invoice in bills.unique:
         over = invoice["unit_price_cents"] - po_cents
         at_risk = over * invoice["quantity"]
         if over > po_cents * tolerances.price_share or at_risk > tolerances.price_cents:
             problems.append(Problem(line, PRICE, at_risk, invoice["invoice_id"]))
 
-    # Duplicates are left out here so one mistake is not reported twice.
-    billed = sum(invoice["quantity"] for invoice in unique)
-    extra = billed - accepted
+    if not bills.unique:
+        return problems
+    last = bills.unique[-1]["invoice_id"]
+    extra = bills.net - accepted
     if extra > accepted * tolerances.qty_share:
-        problems.append(Problem(line, QUANTITY, extra * po_cents, unique[-1]["invoice_id"]))
+        problems.append(Problem(line, QUANTITY, extra * po_cents, last))
     # Units billed beyond the delivery are already in QUANTITY; the rest of what
     # is above the order was delivered, but nobody asked for it.
-    unordered = min(billed, accepted) - po["quantity"]
+    unordered = min(bills.net, accepted) - po["quantity"]
     if unordered > po["quantity"] * tolerances.qty_share:
-        problems.append(Problem(line, OVER_ORDER, unordered * po_cents, unique[-1]["invoice_id"]))
+        problems.append(Problem(line, OVER_ORDER, unordered * po_cents, last))
     return problems
+
+
+# unique: bills that count; repeats: bills sent twice; cancelled: bills and the
+# credit notes that cancel them; net: units billed, less the credited ones.
+Bills = namedtuple("Bills", "unique repeats cancelled net")
+
+
+def sort_bills(invoices, accepted):
+    """Sort the invoices of one PO line, in date order, into what they mean.
+
+    A credit note (negative quantity) with the same quantity and price as a bill
+    cancels it: suppliers correct a wrong bill by crediting all of it and billing
+    again. Any other credit note gives back units and lowers what is billed.
+    """
+    bills = [invoice for invoice in invoices if invoice["quantity"] > 0]
+    credits = [invoice for invoice in invoices if invoice["quantity"] < 0]
+    cancelled, partial = [], []
+    for credit in credits:
+        match = next((bill for bill in bills if bill["quantity"] == -credit["quantity"]
+                      and bill["unit_price_cents"] == credit["unit_price_cents"]), None)
+        if match is None:
+            partial.append(credit)
+        else:
+            bills.remove(match)
+            cancelled += [match, credit]
+    credited = sum(credit["quantity"] for credit in partial)
+
+    unique, repeats = [], []
+    for invoice in bills:
+        billed = sum(earlier["quantity"] for earlier in unique) + credited
+        over_billed = accepted is not None and billed + invoice["quantity"] > accepted
+        if any(is_repeat(invoice, earlier, over_billed) for earlier in unique):
+            repeats.append(invoice)
+        else:
+            unique.append(invoice)
+    net = sum(invoice["quantity"] for invoice in unique) + credited
+    return Bills(unique, repeats, cancelled, net)
 
 
 def is_repeat(invoice, earlier, over_billed):
@@ -129,8 +161,7 @@ def explain(facts):
     """One sentence per problem with the numbers that caused it."""
     po, accepted = facts.po, sum(r["quantity"] - r["rejected"] for r in facts.receipts)
     invoices = {invoice["invoice_id"]: invoice for invoice in facts.invoices}
-    duplicates = {p.invoice_id for p in facts.problems if p.kind == DUPLICATE}
-    billed = sum(i["quantity"] for i in facts.invoices if i["invoice_id"] not in duplicates)
+    billed = facts.bills.net
     sentences = []
     for problem in facts.problems:
         invoice = invoices[problem.invoice_id]
@@ -141,11 +172,23 @@ def explain(facts):
                        f"at {format_money(price)}.",
             PRICE: f"{number} bills {format_money(price)} a unit; the order says "
                    f"{format_money(po['unit_price_cents'])}.",
-            QUANTITY: f"{billed} units are billed without repeats, but {accepted} were accepted.",
+            QUANTITY: f"After repeats and credit notes {billed} units are billed, but {accepted} "
+                      f"were accepted.",
             OVER_ORDER: f"{min(billed, accepted)} units are accepted and billed, but "
                         f"{po['quantity']} were ordered.",
         }[problem.kind])
     return sentences
+
+
+def role(facts, invoice):
+    """How the match counted one invoice of the line, in words."""
+    if invoice in facts.bills.cancelled:
+        return "cancelled by a credit note" if invoice["quantity"] > 0 else "cancels a bill"
+    if invoice in facts.bills.repeats:
+        return "repeat, not counted"
+    if invoice["quantity"] < 0:
+        return "credit note, gives back units"
+    return "counted"
 
 
 def value(invoice):

@@ -75,5 +75,5 @@ def line(po_line_id):
     facts = matching.line_facts(g.conn, po_line_id, chosen)
     if facts is None:
         abort(404)
-    return render_template("line.html", facts=facts, tolerances=chosen,
+    return render_template("line.html", facts=facts, tolerances=chosen, role=matching.role,
                            sentences=matching.explain(facts))

@@ -38,6 +38,11 @@ $500 through on a $50,000 bill; a $100 limit alone would hold a 30-cent differen
 cheap item only when the order is large, and let 20% through on a small one. Both
 limits can be changed on the Invoices page.
 
+A credit note is an invoice with a negative quantity. Suppliers fix a wrong bill in two
+ways, and the match follows both: a credit note with the same quantity and price as a
+bill cancels that bill, so neither is checked; any other credit note gives back units
+and lowers the quantity billed before it is compared with what was accepted.
+
 Two equal bills are normal when an order came in two equal shipments. That is why a
 look-alike bill is a duplicate only when the total is more than was accepted.
 

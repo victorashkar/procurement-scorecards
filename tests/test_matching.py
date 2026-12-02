@@ -87,6 +87,44 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L1", quantity=50, number="A3", dated="2025-02-20")
         self.assertEqual(self.found(), [("DUPLICATE", 50000)])
 
+    def test_credit_note_cancels_a_wrong_bill(self):
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", price=1100, number="A1")
+        add_invoice(self.conn, "L1", quantity=-100, price=1100, number="CN1",
+                    dated="2025-02-05")
+        add_invoice(self.conn, "L1", number="A2", dated="2025-02-06")
+        self.assertEqual(self.found(), [])
+        facts = matching.line_facts(self.conn, "L1")
+        self.assertEqual([b["invoice_number"] for b in facts.bills.cancelled], ["A1", "CN1"])
+        self.assertEqual(facts.bills.net, 100)
+        self.assertEqual([matching.role(facts, invoice) for invoice in facts.invoices],
+                         ["cancelled by a credit note", "cancels a bill", "counted"])
+
+    def test_credit_note_for_some_units_lowers_what_is_billed(self):
+        add_receipt(self.conn, "L1", quantity=100, rejected=10)
+        add_invoice(self.conn, "L1", quantity=100)
+        add_invoice(self.conn, "L1", quantity=-10, dated="2025-02-05")
+        self.assertEqual(self.found(), [])
+
+    def test_credit_note_that_is_too_small_leaves_the_rest_at_risk(self):
+        add_receipt(self.conn, "L1", quantity=100, rejected=10)
+        add_invoice(self.conn, "L1", quantity=100)
+        add_invoice(self.conn, "L1", quantity=-4, dated="2025-02-05")
+        self.assertEqual(self.found(), [("QUANTITY", 6000)])
+
+    def test_rebill_after_a_partial_credit_is_not_a_duplicate(self):
+        # 50 billed twice, 20 credited: 80 billed for 80 accepted.
+        add_receipt(self.conn, "L1", quantity=80)
+        add_invoice(self.conn, "L1", quantity=50, number="A1")
+        add_invoice(self.conn, "L1", quantity=-20, number="CN1")
+        add_invoice(self.conn, "L1", quantity=50, number="A2", dated="2025-02-08")
+        self.assertEqual(self.found(), [])
+
+    def test_repeat_of_a_bill_without_receipt_is_still_at_risk(self):
+        add_invoice(self.conn, "L1", number="A1")
+        add_invoice(self.conn, "L1", number="A-1", dated="2025-02-09")
+        self.assertEqual(self.found(), [("NO_RECEIPT", 100000), ("NO_RECEIPT", 100000)])
+
     def test_accepted_and_billed_above_the_order(self):
         add_receipt(self.conn, "L1", quantity=120)
         add_invoice(self.conn, "L1", quantity=120)
@@ -128,7 +166,7 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L1", quantity=150, price=1100, number="A1")
         self.assertEqual(self.explained(), [
             "A1 bills $11.00 a unit; the order says $10.00.",
-            "150 units are billed without repeats, but 120 were accepted.",
+            "After repeats and credit notes 150 units are billed, but 120 were accepted.",
             "120 units are accepted and billed, but 100 were ordered."])
 
     def test_explanation_of_a_repeat_and_of_a_bill_without_delivery(self):

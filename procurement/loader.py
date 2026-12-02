@@ -11,6 +11,7 @@ from pathlib import Path
 
 from procurement.parsing import (
     parse_count,
+    parse_credit_quantity,
     parse_date,
     parse_money,
     parse_quantity,
@@ -64,7 +65,7 @@ TABLES = {
         "invoice_number": ("invoice_number", parse_text),
         "po_line_id": ("po_line_id", parse_text),
         "invoice_date": ("invoice_date", parse_date),
-        "quantity": ("quantity", parse_quantity),
+        "quantity": ("quantity", parse_credit_quantity),
         "unit_price": ("unit_price_cents", parse_money),
     },
     "fx_rates": {

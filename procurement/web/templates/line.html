@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% block title %}PO line {{ facts.po.po_line_id }}{% endblock %}
+{% block title %}PO line {{ facts.po.po_line_id }}<p class="hint">Units billed after repeats and credit notes: {{ facts.bills.net }}. A credit note with the same quantity and
+  price as a bill cancels it; any other credit note gives back units.</p>
+{% endblock %}
 {% block content %}
 <h1>PO line {{ facts.po.po_line_id }}</h1>
 {% if sentences %}
@@ -37,15 +39,17 @@
 
 <h2>Invoices</h2>
 <table>
-  <thead><tr><th>Invoice</th><th>Number</th><th>Date</th><th class="number">Quantity</th><th class="number">Unit price</th><th class="number">Amount</th></tr></thead>
+  <thead><tr><th>Invoice</th><th>Number</th><th>Date</th><th class="number">Quantity</th><th class="number">Unit price</th><th class="number">Amount</th><th>In the match</th></tr></thead>
   <tbody>
   {% for invoice in facts.invoices %}
     <tr><td>{{ invoice.invoice_id }}</td><td>{{ invoice.invoice_number }}</td><td>{{ invoice.invoice_date }}</td>
       <td class="number">{{ invoice.quantity }}</td><td class="number">{{ invoice.unit_price_cents | money }}</td>
-      <td class="number">{{ (invoice.quantity * invoice.unit_price_cents) | money }}</td></tr>
+      <td class="number">{{ (invoice.quantity * invoice.unit_price_cents) | money }}</td><td>{{ role(facts, invoice) }}</td></tr>
   {% else %}
-    <tr><td colspan="6">Not billed.</td></tr>
+    <tr><td colspan="7">Not billed.</td></tr>
   {% endfor %}
   </tbody>
 </table>
+<p class="hint">Units billed after repeats and credit notes: {{ facts.bills.net }}. A credit note with the same quantity and
+  price as a bill cancels it; any other credit note gives back units.</p>
 {% endblock %}

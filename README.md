@@ -171,7 +171,8 @@ How to read this:
   are not modelled. Incoterms are not read: freight and duty are taken as quoted.
 - On time looks at the last delivery only: a line that arrived 90% on the day and
   10% a day later is late.
-- Credit notes, returns and orders for services (without a receipt) are not handled.
+- Returns after acceptance and orders for services (without a receipt) are not handled.
+  A credit note must name the PO line it corrects.
 - Scorecard weights, the cost per mistake, the 20% carrying rate and the other
   assumptions are judgement calls, not taken from a company. The web app lets you
   change them, but does not save them.

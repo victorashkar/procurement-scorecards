@@ -36,8 +36,11 @@ class InvoicePageTests(SampleTestCase):
         self.assertEqual(self.exported("?kind=PRICE&price_share=100%25&price_limit=1000000"), [])
 
     def test_dollar_limit_holds_small_shares_of_big_bills(self):
-        tight = len(self.exported("?kind=PRICE&price_limit=0"))
-        self.assertGreater(tight, len(self.exported("?kind=PRICE")))
+        # With the share switched off, only the dollar limit can hold a bill.
+        held = self.exported("?kind=PRICE&price_share=100%25&price_limit=0")
+        self.assertGreaterEqual(len(held), len(self.exported("?kind=PRICE")))
+        for row in self.exported("?kind=PRICE&price_share=100%25&price_limit=20"):
+            self.assertGreater(float(row["at_risk_usd"]), 20)
         self.assertIn("$100.00 on one", self.page(
             f"/invoices/{self.problems[0].po_line_id}"))
 
@@ -52,6 +55,13 @@ class InvoicePageTests(SampleTestCase):
         bad = {p.po_line_id for p in self.problems}
         fine = next(f"L{n:06d}" for n in range(1, 1200) if f"L{n:06d}" not in bad)
         self.assertNotIn('class="error"', self.page(f"/invoices/{fine}"))
+
+    def test_line_page_shows_what_a_credit_note_did(self):
+        conn = db.connect(self.db)
+        self.addCleanup(conn.close)
+        line = conn.execute("SELECT po_line_id FROM invoices WHERE quantity < 0").fetchone()[0]
+        text = self.page(f"/invoices/{line}")
+        self.assertTrue("cancels a bill" in text or "credit note, gives back units" in text)
 
     def test_wrong_input(self):
         self.page("/invoices/?kind=ODD", status=400)

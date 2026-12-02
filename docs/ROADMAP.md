@@ -19,7 +19,8 @@ first. Finished items are ticked and stay in the list.
 - [x] Two suppliers or items with the same name are not added together
 - [x] Deliveries and bills above the ordered quantity (over-shipment)
 - [x] The scorecard charges overdue lines that never arrived
-- [ ] Credit notes (negative invoices) and returns
+- [x] Credit notes (negative invoices)
+- [ ] Returns to the supplier after acceptance
 - [ ] Orders for services, which have no receipt (two-way match)
 - [x] Tolerance as a percentage and a dollar limit together
 - [ ] Incoterms: which freight and duty the quote already includes

@@ -61,6 +61,14 @@ def parse_quantity(text):
     return number
 
 
+def parse_credit_quantity(text):
+    """Whole number of units, not zero; below zero on a credit note."""
+    text = text.strip()
+    if text.startswith("-"):
+        return -parse_quantity(text[1:])
+    return parse_quantity(text)
+
+
 def parse_count(text):
     """Whole number of units, zero allowed (for example rejected units)."""
     try:

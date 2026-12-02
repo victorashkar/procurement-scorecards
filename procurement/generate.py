@@ -189,6 +189,10 @@ class Generator:
         if parts_delivered and self.random.random() < habits["billing"]:
             error = self.random.choice(["PRICE", "QUANTITY", "OVER_ORDER", "DUPLICATE",
                                         "NO_RECEIPT"])
+        # A quarter of wrong prices and quantities are put right by the supplier
+        # with a credit note before anyone pays, so they are not exceptions.
+        corrected = error in ("PRICE", "QUANTITY") and self.random.random() < 0.25
+        if error and not corrected:
             self.tables["true_exceptions"].append(
                 {"po_line_id": po["po_line_id"], "kind": error})
         if error == "NO_RECEIPT":
@@ -213,11 +217,23 @@ class Generator:
                 billed += max(1, round(size * self.random.uniform(0.02, 0.2)))
             billed_on = arrived + timedelta(days=self.random.randint(0, 10))
             number = self.add_invoice(po, billed_on, billed, cents)
+            if corrected and (cents, billed) != (po_cents, accepted):
+                self.correct(po, billed_on, billed, cents, accepted, po_cents)
             if error == "DUPLICATE" and part == 0:
                 # Half of the repeats reuse the number in another format.
                 again = number.replace("-", "") if self.random.random() < 0.5 else None
                 later = billed_on + timedelta(days=self.random.randint(3, 25))
                 self.add_invoice(po, later, billed, cents, again)
+
+    def correct(self, po, billed_on, billed, cents, accepted, po_cents):
+        """A wrong price is credited in full and billed again; extra units are credited."""
+        later = billed_on + timedelta(days=self.random.randint(2, 15))
+        if cents != po_cents:
+            self.add_invoice(po, later, -billed, cents, f"CN-{billed_on:%y%m%d}-{po['po_line_id']}")
+            self.add_invoice(po, later, billed, po_cents)
+        else:
+            self.add_invoice(po, later, accepted - billed, cents,
+                             f"CN-{billed_on:%y%m%d}-{po['po_line_id']}")
 
     def arrival(self, due, late_chance):
         if self.random.random() < late_chance:
