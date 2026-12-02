@@ -82,6 +82,15 @@ class QuotePageTests(SampleTestCase):
         self.conn.commit()
         self.assertIn("cannot deliver the whole year alone", self.page("/quotes/RFQ001/lots"))
 
+    def test_saved_assumptions_apply_to_every_request(self):
+        self.client.post("/quotes/settings", data={"order_cost": "0", "carrying_rate": "0",
+                                                   "capital_rate": "0", "reject_cost_share": "0"})
+        for rfq_id in ("RFQ001", "RFQ002"):
+            for row in self.exported(rfq_id):
+                self.assertEqual(float(row["ordering_usd"]), 0)
+        self.assertEqual(self.client.post("/quotes/settings",
+                                          data={"second_share": "0.9"}).status_code, 400)
+
     def test_exported_parts_add_up(self):
         rows = self.exported("RFQ001")
         self.assertGreater(len(rows), 1)

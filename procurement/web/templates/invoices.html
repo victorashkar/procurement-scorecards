@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Invoices{% endblock %}
+{% from "_save.html" import save_form %}
 {% block content %}
 <h1>Three-way match</h1>
 <form class="filters">
@@ -17,6 +18,7 @@
   <button>Show</button>
   <a href="{{ url_for('invoices.export', kind=kind, **settings) }}">Download CSV</a>
 </form>
+{{ save_form("invoices.save_settings", savable) }}
 <p class="hint">A bill is compared with the order and with what was received and accepted. A price above the order
   passes only when it is inside both limits: a tolerance of 0.01 (or 1%) and a limit of $100 let a price up to 1% above the
   order pass, as long as the bill is no more than $100 above the order in total.</p>

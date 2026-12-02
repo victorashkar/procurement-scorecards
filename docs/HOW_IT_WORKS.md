@@ -196,6 +196,8 @@ buyer knows about patents, scarce materials and switching costs that the data do
 
 The command line prints Markdown. The web app has one module per area in
 `procurement/web/`; each reads its inputs (`inputs.py`), calls the functions above and
-fills a template. Charts (`charts.py`) are SVG made on the server, so there is no
-JavaScript. CSV downloads (`export.py`) put an apostrophe before text that a spreadsheet
+fills a template. Score weights, quote assumptions and invoice tolerances can be
+saved as defaults (`settings.py`, `web/saved.py`); a value is checked by the page
+before it is saved, and saved values are kept when new data is loaded. Charts
+(`charts.py`) are SVG made on the server, so there is no JavaScript. CSV downloads (`export.py`) put an apostrophe before text that a spreadsheet
 would run as a formula.

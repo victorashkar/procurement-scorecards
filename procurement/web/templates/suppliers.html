@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_save.html" import save_form %}
 {% block title %}Suppliers{% endblock %}
 {% block content %}
 <h1>Supplier scorecards</h1>
@@ -14,6 +15,7 @@
   <a href="{{ url_for('suppliers.methods', **links) }}">Compare with the cost ratio</a>
   <a href="{{ url_for('suppliers.deliveries', start=period.start, end=period.end) }}">Delivery four ways</a>
 </form>
+{{ save_form("suppliers.save_settings", savable) }}
 <p class="hint">Weights need not add up to 100; they are compared with each other. A supplier with fewer lines
   than needed is shown as NR (not rated). Click a supplier to see how its score was made.</p>
 {{ chart }}

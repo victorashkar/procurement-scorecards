@@ -51,7 +51,7 @@ first. Finished items are ticked and stay in the list.
 ## 5. Everyday use
 
 - [x] Keep hand-made name decisions when new data is loaded
-- [ ] Saved assumptions and score weights
+- [x] Saved assumptions and score weights
 - [x] Action list per supplier (what to raise at the next review)
 - [x] Data checks after load (dates out of order, price far from the usual one)
 - [ ] Load more data into an existing database instead of replacing it

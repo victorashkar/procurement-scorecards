@@ -3,12 +3,13 @@
 from flask import Blueprint, abort, g, render_template, request
 
 from procurement import cost_ratio, db, delivery, matching, review, scorecard, trend
-from procurement.web import charts
+from procurement.web import charts, saved
 from procurement.web.export import csv_file, dollars
 from procurement.web.inputs import InputError, number, period, whole_number
 
 pages = Blueprint("suppliers", __name__, url_prefix="/suppliers")
 
+GROUP = "suppliers"
 QUARTER_LINES = 3  # a quarter with fewer lines gets no point in the trend
 CHART_ROWS = 12
 
@@ -16,8 +17,8 @@ METRIC_NAMES = {"on_time": "On time", "quality": "Quality", "fill": "Fill",
                 "price": "Over contract", "billing": "Clean bills"}
 
 
-def asked_rules():
-    weights = {name: whole_number(request.args, f"weight_{name}", f"Weight of {label}",
+def asked_rules(values):
+    weights = {name: whole_number(values, f"weight_{name}", f"Weight of {label}",
                                   scorecard.RULES[name][0], 0, 100)
                for name, label in METRIC_NAMES.items()}
     if not any(weights.values()):
@@ -31,10 +32,20 @@ def link_values(chosen, rules):
             **{f"weight_{name}": rule[0] for name, rule in rules.items()}}
 
 
+def min_lines(values):
+    return whole_number(values, "min_lines", "Lines needed for a grade", scorecard.MIN_LINES,
+                        1, 1000)
+
+
+def check_settings(values):
+    asked_rules(values)
+    min_lines(values)
+
+
 def asked_cards():
-    chosen, rules = period(request.args, db.period(g.conn)), asked_rules()
-    minimum = whole_number(request.args, "min_lines", "Lines needed for a grade",
-                           scorecard.MIN_LINES, 1, 1000)
+    values = saved.values(GROUP)
+    chosen = period(values, db.period(g.conn))
+    rules, minimum = asked_rules(values), min_lines(values)
     problems = matching.match_all(g.conn)
     cards = scorecard.build(g.conn, *chosen, problems, rules, minimum)
     return chosen, rules, minimum, problems, cards
@@ -44,9 +55,10 @@ def asked_cards():
 def show():
     chosen, rules, minimum, _, cards = asked_cards()
     grades = [(grade, sum(card.grade == grade for card in cards)) for grade in "ABCD"]
+    links = {**link_values(chosen, rules), "min_lines": minimum}
     return render_template(
         "suppliers.html", period=chosen, rules=rules, min_lines=minimum, cards=cards,
-        metric_names=METRIC_NAMES, links={**link_values(chosen, rules), "min_lines": minimum},
+        metric_names=METRIC_NAMES, links=links, savable=saved.pick(GROUP, links),
         chart=charts.bars([(f"Grade {grade}", count, None) for grade, count in grades], str))
 
 
@@ -159,3 +171,6 @@ def detail(supplier_id):
         delivery=measured, delivery_names=DELIVERY_NAMES,
         metric_names=METRIC_NAMES, min_lines=minimum,
         links={**link_values(chosen, rules), "min_lines": minimum}, lines=lines)
+
+
+saved.add_save_route(pages, GROUP, check_settings)

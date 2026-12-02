@@ -191,7 +191,8 @@ How to read this:
   is not caught.
 - Scorecard weights, the cost per mistake, the 20% carrying rate and the other
   assumptions are judgement calls, not taken from a company. The web app lets you
-  change them, but does not save them.
+  change them. Weights, quote assumptions and invoice tolerances can be saved as
+  defaults (one set, not one per user); the costs per mistake cannot.
 - A typo in the legal suffix ("Summit Trading IInc") is not recognised as a
   suffix, so many of those names go to review.
 - Names with the same spelling after cleaning ("Acme Inc", "Acme LLC") are never

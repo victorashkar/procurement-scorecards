@@ -64,6 +64,15 @@ class SupplierPageTests(SampleTestCase):
         rated = next(row for row in self.exported() if row["on_time"])
         self.assertIn("OTIF", self.page(f"/suppliers/{rated['supplier_id']}"))
 
+    def test_saved_weights_become_the_defaults(self):
+        only_fill = {"weight_on_time": "0", "weight_quality": "0", "weight_price": "0",
+                     "weight_billing": "0", "weight_fill": "1", "min_lines": "10"}
+        self.client.post("/suppliers/settings", data=only_fill)
+        self.assertEqual(self.exported(), self.exported(
+            "?" + "&".join(f"{name}={value}" for name, value in only_fill.items())))
+        self.assertEqual(self.client.post("/suppliers/settings", data={
+            **only_fill, "weight_fill": "0"}).status_code, 400)
+
     def test_supplier_below_the_minimum_is_not_rated(self):
         supplier_id = self.exported()[0]["supplier_id"]
         self.assertIn("1000 lines are needed",

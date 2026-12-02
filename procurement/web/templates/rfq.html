@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ rfq.rfq_id }}{% endblock %}
 {% macro usd(value) %}{{ "-" if value < 0 }}{{ "${:,.0f}".format(value | abs) }}{% endmacro %}
+{% from "_save.html" import save_form %}
 {% block content %}
 <p><a href="{{ url_for('quotes.show') }}">All requests</a></p>
 <h1>{{ rfq.rfq_id }}: {{ rfq.description }}</h1>
@@ -16,6 +17,7 @@
   <a href="{{ url_for('quotes.detail', rfq_id=rfq.rfq_id) }}">Reset</a>
   <a href="{{ url_for('quotes.export', rfq_id=rfq.rfq_id, **links) }}">Download CSV</a>
 </form>
+{{ save_form("quotes.save_settings", savable) }}
 {% if not offers %}
 <p class="notice">No quote with a price was received for this request.</p>
 {% else %}

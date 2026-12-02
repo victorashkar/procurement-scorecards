@@ -63,6 +63,24 @@ class InvoicePageTests(SampleTestCase):
         text = self.page(f"/invoices/{line}")
         self.assertTrue("cancels a bill" in text or "credit note, gives back units" in text)
 
+    def test_saved_tolerances_become_the_defaults(self):
+        before = len(self.exported("?kind=PRICE"))
+        response = self.client.post("/invoices/settings", data={
+            "price_share": "1", "price_limit": "1000000", "qty_share": "0",
+            "back": "/invoices/?kind=PRICE"})
+        self.assertEqual(response.location, "/invoices/?kind=PRICE")
+        self.assertEqual(len(self.exported("?kind=PRICE")), 0)
+        self.assertEqual(len(self.exported("?kind=PRICE&price_share=0.01&price_limit=100")),
+                         before)
+        self.assertIn('name="price_share" value="1.0"', self.page("/invoices/"))
+
+    def test_wrong_setting_is_not_saved_and_back_stays_on_this_site(self):
+        self.assertEqual(self.client.post("/invoices/settings",
+                                          data={"price_share": "7"}).status_code, 400)
+        self.assertEqual(self.page("/invoices/").count('name="price_share" value="0.01"'), 2)
+        response = self.client.post("/invoices/settings", data={"back": "//evil.example/"})
+        self.assertEqual(response.location, "/invoices/")
+
     def test_wrong_input(self):
         self.page("/invoices/?kind=ODD", status=400)
         self.page("/invoices/?price_share=2", status=400)

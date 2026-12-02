@@ -1,0 +1,7 @@
+{% macro save_form(endpoint, values) %}
+<form method="post" action="{{ url_for(endpoint) }}" class="inline">
+  {% for name, value in values.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  <button>Save these as my defaults</button>
+</form>
+{% endmacro %}
