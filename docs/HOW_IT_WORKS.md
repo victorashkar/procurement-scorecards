@@ -122,7 +122,9 @@ days of money at the capital rate.
 | Lowest landed cost | lowest yearly total | repeat purchases with different freight, duty or lead time |
 | Best value | highest mix of price points and supplier score | items where a late or bad delivery costs more than its handling |
 
-A supplier graded D is shown but never chosen. One without a grade gets the score 70.
+A supplier graded D is shown but never chosen, and neither is one whose quote says it
+can deliver less than the yearly quantity (`capacity`). One without a grade gets the
+score 70.
 
 **Firmness** (`sensitivity.py`). The price cut a losing supplier would need, found by
 halving the interval 40 times, and how far each assumption can move alone before another

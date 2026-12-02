@@ -32,7 +32,7 @@
   <tbody>
   {% for offer in offers %}
     <tr>
-      <td>{{ offer.name }}</td><td>{{ offer.grade }}{{ " (blocked)" if offer.blocked }}</td>
+      <td>{{ offer.name }}</td><td>{{ offer.grade }}{% if offer.blocked %} ({{ offer.blocked }}){% endif %}</td>
       <td class="number">{{ "${:,.2f}".format(offer.list_price) }}</td><td class="number">{{ offer.cost.order_qty }}</td>
       <td class="number">{{ usd(offer.cost.goods) }}</td><td class="number">{{ usd(offer.cost.freight) }}</td>
       <td class="number">{{ usd(offer.cost.duty) }}</td><td class="number">{{ usd(offer.cost.ordering) }}</td>

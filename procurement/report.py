@@ -75,7 +75,7 @@ def quote_comparison(conn, rfq_id, offers):
     for offer in offers:
         cost = offer.cost
         rows.append((
-            offer.name, offer.grade + (" (blocked)" if offer.blocked else ""),
+            offer.name, offer.grade + (f" ({offer.blocked})" if offer.blocked else ""),
             f"${offer.list_price:,.2f}", cost.order_qty, f"${cost.per_unit:,.2f}",
             *(f"${part:,.0f}" for part in (
                 cost.goods, cost.freight, cost.duty,

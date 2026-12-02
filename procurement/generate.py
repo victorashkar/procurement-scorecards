@@ -312,9 +312,9 @@ class Generator:
             self.tables["rfqs"].append(
                 {"rfq_id": rfq_id, "item_id": item["item_id"], "annual_qty": annual})
             for supplier_id in self.random.sample(sellers, min(5, len(sellers))):
-                self.add_quote(rfq_id, item, suppliers[supplier_id])
+                self.add_quote(rfq_id, item, suppliers[supplier_id], annual)
 
-    def add_quote(self, rfq_id, item, supplier):
+    def add_quote(self, rfq_id, item, supplier, annual):
         currency = {"US": "USD", "MX": "MXN", "CA": "CAD", "CN": "CNY", "DE": "EUR"}[
             supplier["country"]]
         abroad = supplier["country"] != "US"
@@ -352,6 +352,9 @@ class Generator:
                if not abroad and supplier["payment_days"] >= 30 and self.random.random() < 0.3
                else {"discount_rate": "0", "discount_days": 0}),
             "incoterm": incoterm,
+            # One quote in five can deliver only part of the yearly need.
+            "capacity": int(round(annual * self.random.uniform(0.4, 0.9), -1))
+                        if self.random.random() < 0.2 else 0,
         })
         for from_qty, factor in ((1, 1.0), (500, 0.96), (2000, 0.92)):
             self.tables["price_breaks"].append({

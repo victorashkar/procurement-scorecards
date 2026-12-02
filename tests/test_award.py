@@ -5,7 +5,7 @@ from procurement.landed_cost import Cost
 from procurement.quotes import Offer
 
 
-def offer(quote_id, list_price, landed, blocked=False):
+def offer(quote_id, list_price, landed, blocked=""):
     cost = Cost(100, landed, 0, 0, 0, 0, 0, 0, landed, landed / 1000)
     return Offer(quote_id, "S" + quote_id, "Name " + quote_id, "B", list_price, cost, blocked)
 
@@ -37,13 +37,13 @@ class AwardTests(unittest.TestCase):
         self.assertEqual(value.supplier_score, award.UNRATED_SCORE)
 
     def test_blocked_supplier_is_never_chosen_and_sets_no_price(self):
-        offers = OFFERS + [offer("4", 1.0, 100, blocked=True)]
+        offers = OFFERS + [offer("4", 1.0, 100, blocked="graded D")]
         self.assertEqual([a.offer.quote_id for a in award.compare(offers, SCORES)],
                          self.choices())
         self.assertEqual(award.best_value(offers, SCORES), award.best_value(OFFERS, SCORES))
 
     def test_everyone_blocked(self):
-        self.assertEqual(award.compare([offer("4", 1.0, 100, blocked=True)], {}), [])
+        self.assertEqual(award.compare([offer("4", 1.0, 100, blocked="graded D")], {}), [])
 
 
 if __name__ == "__main__":

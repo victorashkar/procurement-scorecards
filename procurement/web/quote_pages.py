@@ -97,7 +97,7 @@ def export(rfq_id):
     return csv_file(f"quotes_{rfq_id}", [
         "quote_id", "supplier", "grade", "blocked", "list_price_usd", "order_qty",
         *(f"{part}_usd" for part in quotes.PART_NAMES), "total_usd", "per_unit_usd"], [
-        (offer.quote_id, offer.name, offer.grade, "yes" if offer.blocked else "no",
+        (offer.quote_id, offer.name, offer.grade, offer.blocked,
          round(offer.list_price, 4), offer.cost.order_qty,
          *(round(getattr(offer.cost, part), 2) for part in quotes.PART_NAMES),
          round(offer.cost.total, 2), round(offer.cost.per_unit, 4)) for offer in offers])

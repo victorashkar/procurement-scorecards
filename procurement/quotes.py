@@ -7,16 +7,18 @@ from procurement import landed_cost
 DEFAULT_REJECT_RATE = 0.01  # used for suppliers without delivery history
 BLOCKED_GRADE = "D"
 
-# list_price is the first-tier unit price in USD, the "sticker" price.
+# list_price is the first-tier unit price in USD, the "sticker" price. blocked
+# says why the offer may not be chosen, or is "" when it may.
 Offer = namedtuple("Offer", "quote_id supplier_id name grade list_price cost blocked")
 
 
 def compare(conn, rfq_id, cards=(), assume=landed_cost.DEFAULTS, annual_qty=None):
     """Every quote for the RFQ, cheapest landed cost first, blocked ones last.
 
-    cards: scorecards. They supply each supplier's real reject rate, and a
-    supplier graded D is shown but not recommended. annual_qty replaces the
-    quantity of the RFQ, to try another volume.
+    cards: scorecards. They supply each supplier's real reject rate. A supplier
+    graded D, or one that cannot deliver the whole yearly quantity, is shown but
+    not recommended. annual_qty replaces the quantity of the RFQ, to try another
+    volume.
     """
     rfq = conn.execute("SELECT * FROM rfqs WHERE rfq_id = ?", (rfq_id,)).fetchone()
     if rfq is None:
@@ -24,16 +26,24 @@ def compare(conn, rfq_id, cards=(), assume=landed_cost.DEFAULTS, annual_qty=None
     card_for = {card.supplier_id: card for card in cards}
     names = dict(conn.execute("SELECT supplier_id, name FROM suppliers"))
     offers = []
+    annual = annual_qty or rfq["annual_qty"]
     for quote in read_quotes(conn, rfq_id):
         card = card_for.get(quote.supplier_id)
-        cost = landed_cost.best_cost(quote, annual_qty or rfq["annual_qty"], reject_rate(card),
-                                     assume)
+        cost = landed_cost.best_cost(quote, annual, reject_rate(card), assume)
         grade = card.grade if card else "NR"
         offers.append(Offer(
             quote.quote_id, quote.supplier_id, names[quote.supplier_id], grade,
-            quote.breaks[0][1] * quote.fx, cost, grade == BLOCKED_GRADE))
+            quote.breaks[0][1] * quote.fx, cost, blocked_because(quote, grade, annual)))
     offers.sort(key=lambda offer: (offer.blocked, offer.cost.total, offer.quote_id))
     return offers
+
+
+def blocked_because(quote, grade, annual_qty):
+    if grade == BLOCKED_GRADE:
+        return f"graded {grade}"
+    if not landed_cost.can_supply(quote, annual_qty):
+        return f"can deliver {quote.capacity:,} of {annual_qty:,} a year"
+    return ""
 
 
 def recommend(offers):
@@ -98,5 +108,5 @@ def read_quotes(conn, rfq_id):
             duty_rate=float(row["duty_rate"]), lead_days=row["lead_time_days"],
             payment_days=row["payment_days"], breaks=breaks,
             discount=float(row["discount_rate"]), discount_days=row["discount_days"],
-            incoterm=row["incoterm"]))
+            incoterm=row["incoterm"], capacity=row["capacity"]))
     return quotes

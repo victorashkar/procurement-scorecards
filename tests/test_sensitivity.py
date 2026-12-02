@@ -60,6 +60,12 @@ class TippingTests(unittest.TestCase):
         self.assertEqual(found.winner_below, "Q2")
         self.assertLess(found.change_below, 2000)
 
+    def test_more_volume_than_the_cheap_supplier_can_deliver(self):
+        found = self.points([candidate("Q1", 10.0, capacity=2400), candidate("Q2", 11.0)],
+                            annual=2000)["annual quantity"]
+        self.assertEqual(found.winner_above, "Q2")
+        self.assertTrue(2400 < found.change_above <= 2400 * 1.05)
+
 
 if __name__ == "__main__":
     unittest.main()

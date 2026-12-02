@@ -20,10 +20,10 @@ class QuoteTests(unittest.TestCase):
         self.add("Q2", "S2", cents=1000, freight=5000, duty="0")
 
     def add(self, quote_id, supplier, cents, freight, duty, currency="USD", discount="0",
-            discount_days=0, incoterm="FCA"):
-        self.conn.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            discount_days=0, incoterm="FCA", capacity=0):
+        self.conn.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (quote_id, "RFQ1", supplier, currency, 1, 1, freight, 0, duty, 10, 30,
-                           discount, discount_days, incoterm))
+                           discount, discount_days, incoterm, capacity))
         self.conn.execute("INSERT INTO price_breaks VALUES (?, 1, ?)", (quote_id, cents))
 
     def test_lowest_price_is_not_the_lowest_landed_cost(self):
@@ -68,8 +68,16 @@ class QuoteTests(unittest.TestCase):
     def test_grade_d_supplier_is_shown_but_not_recommended(self):
         offers = quotes.compare(self.conn, "RFQ1", [card("S2", "D")])
         self.assertEqual([(o.quote_id, o.blocked) for o in offers],
-                         [("Q1", False), ("Q2", True)])
+                         [("Q1", ""), ("Q2", "graded D")])
         self.assertEqual(quotes.recommend(offers).quote_id, "Q1")
+
+    def test_supplier_without_the_capacity_is_shown_but_not_recommended(self):
+        self.conn.execute("UPDATE quotes SET capacity = 999 WHERE quote_id = 'Q2'")
+        offers = quotes.compare(self.conn, "RFQ1")
+        self.assertEqual(offers[-1].blocked, "can deliver 999 of 1,000 a year")
+        self.assertEqual(quotes.recommend(offers).quote_id, "Q1")
+        self.assertEqual(quotes.recommend(quotes.compare(self.conn, "RFQ1", annual_qty=999)
+                                          ).quote_id, "Q2")
 
     def test_everyone_blocked_means_no_recommendation(self):
         offers = quotes.compare(self.conn, "RFQ1", [card("S1", "D"), card("S2", "D")])

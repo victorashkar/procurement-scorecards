@@ -103,6 +103,7 @@ TABLES = {
         "discount_rate": ("discount_rate", parse_rate),
         "discount_days": ("discount_days", parse_count),
         "incoterm": ("incoterm", parse_incoterm),
+        "capacity": ("capacity", parse_count),
     },
     "price_breaks": {
         "quote_id": ("quote_id", parse_text),
@@ -118,6 +119,7 @@ OPTIONAL = {
     ("quotes", "discount_rate"): "0",
     ("quotes", "discount_days"): "0",
     ("quotes", "incoterm"): "FCA",
+    ("quotes", "capacity"): "0",
 }
 
 

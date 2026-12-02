@@ -40,7 +40,11 @@ def target_cut(candidate, annual_qty, target_total, assume=landed_cost.DEFAULTS)
 
 
 def winner(candidates, annual_qty, assume):
-    best = min(candidates, key=lambda c: (total(c, annual_qty, assume), c.quote.quote_id))
+    """The cheapest quote that can deliver annual_qty, or the cheapest of all if
+    none can (then a split award is needed, see split.py)."""
+    able = [c for c in candidates if landed_cost.can_supply(c.quote, annual_qty)]
+    best = min(able or candidates,
+               key=lambda c: (total(c, annual_qty, assume), c.quote.quote_id))
     return best.quote.quote_id
 
 

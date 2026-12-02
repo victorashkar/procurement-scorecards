@@ -13,11 +13,12 @@ from collections import namedtuple
 # discount: share off the bill when paid within discount_days ("2/10 net 30"
 # is discount 0.02, discount_days 10, payment_days 30); 0 when none is offered.
 # incoterm: the Incoterms 2020 rule the price is quoted under.
+# capacity: the most units a year the supplier can deliver; 0 means no limit.
 Quote = namedtuple(
     "Quote",
     "quote_id supplier_id fx min_qty multiple freight_order freight_unit "
-    "duty_rate lead_days payment_days breaks discount discount_days incoterm",
-    defaults=(0.0, 0, "FCA"),
+    "duty_rate lead_days payment_days breaks discount discount_days incoterm capacity",
+    defaults=(0.0, 0, "FCA", 0),
 )
 
 # Incoterms 2020 rule -> (main carriage is in the price, import duty is in the price).
@@ -91,6 +92,10 @@ def incoterm_warnings(quote):
         warnings.append(f"{quote.incoterm} includes the main carriage, so the freight listed "
                         "is counted as extra delivery")
     return warnings
+
+
+def can_supply(quote, annual_qty):
+    return not quote.capacity or annual_qty <= quote.capacity
 
 
 def terms_share(quote, capital_rate):
