@@ -81,6 +81,25 @@ class SupplierPageTests(SampleTestCase):
         text = self.page("/suppliers/methods?late_line=0&bad_invoice=0&reject_share=0")
         self.assertEqual(set(re.findall(r"<td class=\"number spi\">([\d.]+)</td>", text)), {"1.0000"})
 
+    def test_method_comparison_can_be_downloaded(self):
+        rows = list(csv.DictReader(io.StringIO(
+            self.client.get("/suppliers/methods.csv?late_line=0&bad_invoice=0").text)))
+        self.assertGreater(len(rows), 5)
+        self.assertEqual(sorted(int(row["spi_rank"]) for row in rows), list(range(1, len(rows) + 1)))
+        for row in rows:
+            costs = float(row["late_usd"]) + float(row["invoices_usd"]) + float(row["rejects_usd"])
+            self.assertEqual((float(row["late_usd"]), float(row["invoices_usd"])), (0, 0))
+            self.assertAlmostEqual(float(row["spi"]),
+                                   (float(row["purchases_usd"]) + costs) / float(row["purchases_usd"]),
+                                   places=4)
+
+    def test_lines_of_one_supplier_can_be_downloaded(self):
+        rated = next(row for row in self.exported() if row["on_time"])
+        response = self.client.get(f"/suppliers/{rated['supplier_id']}/lines.csv")
+        rows = list(csv.DictReader(io.StringIO(response.text)))
+        self.assertEqual(len(rows), int(rated["lines"]))
+        self.assertEqual(self.client.get("/suppliers/S999/lines.csv").status_code, 404)
+
     def test_methods_without_rated_suppliers(self):
         self.assertIn("No supplier has a grade", self.page("/suppliers/methods?min_lines=1000"))
 

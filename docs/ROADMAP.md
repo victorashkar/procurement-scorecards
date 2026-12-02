@@ -9,7 +9,7 @@ first. Finished items are ticked and stay in the list.
 - [x] Overview, spend, supplier, quote and invoice pages with charts
 - [x] Every result can be opened to see the rows and the arithmetic behind it
 - [x] CSV export of spend, scorecards, quotes and invoice problems
-- [ ] CSV export of the name review, the method comparison and the lines of one supplier
+- [x] CSV export of the name review, the method comparison and the lines of one supplier
 - [x] Clear messages for no data, wrong files and wrong input
 - [x] A person can decide the supplier names the matcher left open
 

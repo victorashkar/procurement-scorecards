@@ -54,6 +54,7 @@
 {% else %}<p>The period holds no whole calendar quarter with lines of this supplier.</p>{% endif %}
 
 <h2>Lines behind it</h2>
+<p><a href="{{ url_for('suppliers.export_lines', supplier_id=card.supplier_id, **links) }}">Download CSV</a></p>
 <table>
   <thead><tr><th>PO line</th><th>Item</th><th>Promised</th><th>Last delivery</th><th class="number">Ordered</th>
     <th class="number">Received</th><th class="number">Rejected</th><th class="number">Price</th>

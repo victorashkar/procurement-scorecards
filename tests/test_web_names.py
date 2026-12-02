@@ -1,3 +1,5 @@
+import csv
+import io
 import unittest
 
 from procurement import db, names
@@ -20,6 +22,14 @@ class NamePageTests(SampleTestCase):
 
     def test_queue_is_shown(self):
         self.assertIn(self.typed, self.page("/names/"))
+
+    def test_review_list_can_be_downloaded(self):
+        rows = list(csv.DictReader(io.StringIO(self.client.get("/names/review.csv").text)))
+        queue = names.review_queue(self.conn)
+        self.assertEqual([row["typed_name"] for row in rows], [o.typed for o in queue])
+        first = rows[0]
+        self.assertEqual(first["closest_1_id"], queue[0].candidates[0][1])
+        self.assertGreaterEqual(float(first["similarity_1"]), float(first["similarity_2"]))
 
     def test_decide_and_undo(self):
         before = len(names.review_queue(self.conn))

@@ -12,6 +12,7 @@
   <input type="hidden" name="{{ name }}" value="{{ value }}">
   {% endfor %}
   <button>Compare</button>
+  <a href="{{ url_for('suppliers.export_methods', late_line=costs.late_line, bad_invoice=costs.bad_invoice, reject_share=costs.reject_share, **links) }}">Download CSV</a>
 </form>
 <p class="hint">SPI = (purchases + cost of mistakes) / purchases. 1.00 is best; 1.04 means each dollar bought costs $1.04.</p>
 {% if ratings %}

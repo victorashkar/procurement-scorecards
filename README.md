@@ -36,7 +36,8 @@ login and runs on Flask's development server.
 | Invoices | three-way match problems and the order, receipts and bills behind each | tolerances |
 | Names | typed supplier names that need a person, with the closest suppliers | the link |
 
-Tables can be downloaded as CSV on the Spend, Suppliers, Quotes and Invoices pages.
+Every table that a decision rests on can be downloaded as CSV, including the names left
+for review and the lines behind one supplier's score.
 
 ## Run it from the command line
 

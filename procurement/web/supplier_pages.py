@@ -4,7 +4,7 @@ from flask import Blueprint, abort, g, render_template, request
 
 from procurement import cost_ratio, db, delivery, matching, scorecard, trend
 from procurement.web import charts
-from procurement.web.export import csv_file
+from procurement.web.export import csv_file, dollars
 from procurement.web.inputs import InputError, number, period, whole_number
 
 pages = Blueprint("suppliers", __name__, url_prefix="/suppliers")
@@ -61,8 +61,7 @@ def export():
                         for name in METRIC_NAMES)) for card in cards])
 
 
-@pages.get("/methods")
-def methods():
+def compared():
     """The weighted score next to the cost ratio, for suppliers with a grade."""
     chosen, rules, minimum, problems, cards = asked_cards()
     defaults = cost_ratio.DEFAULTS
@@ -77,11 +76,27 @@ def methods():
                if rating.supplier_id in scores and rating.spi is not None]
     by_cost = [rating.supplier_id for rating in ratings]
     by_score = [supplier_id for supplier_id in scores if supplier_id in by_cost]
-    return render_template(
-        "methods.html", period=chosen, costs=costs, ratings=ratings, scores=scores,
-        score_ranks=cost_ratio.ranks(by_score), cost_ranks=cost_ratio.ranks(by_cost),
-        agreement=cost_ratio.rank_agreement(by_score, by_cost),
-        links={**link_values(chosen, rules), "min_lines": minimum})
+    return {"period": chosen, "costs": costs, "ratings": ratings, "scores": scores,
+            "score_ranks": cost_ratio.ranks(by_score), "cost_ranks": cost_ratio.ranks(by_cost),
+            "agreement": cost_ratio.rank_agreement(by_score, by_cost),
+            "links": {**link_values(chosen, rules), "min_lines": minimum}}
+
+
+@pages.get("/methods")
+def methods():
+    return render_template("methods.html", **compared())
+
+
+@pages.get("/methods.csv")
+def export_methods():
+    found = compared()
+    return csv_file("rating_methods", [
+        "supplier_id", "supplier", "purchases_usd", "late_usd", "invoices_usd", "rejects_usd",
+        "spi", "spi_rank", "score", "score_rank"], [
+        (r.supplier_id, r.name, round(r.purchases, 2), round(r.late_cost, 2),
+         round(r.invoice_cost, 2), round(r.reject_cost, 2), round(r.spi, 6),
+         found["cost_ranks"][r.supplier_id], round(found["scores"][r.supplier_id].score, 2),
+         found["score_ranks"][r.supplier_id]) for r in found["ratings"]])
 
 
 DELIVERY_NAMES = {"on_time_lines": "On time, by line", "on_time_units": "On time, by units",
@@ -106,6 +121,21 @@ def export_deliveries():
         (row.supplier_id, row.name, row.lines, *(round(getattr(row, name), 6)
                                                  for name in DELIVERY_NAMES))
         for row in delivery.by_supplier(g.conn, *chosen)])
+
+
+@pages.get("/<supplier_id>/lines.csv")
+def export_lines(supplier_id):
+    chosen, _, _, problems, cards = asked_cards()
+    if not any(card.supplier_id == supplier_id for card in cards):
+        abort(404)
+    return csv_file(f"lines_{supplier_id}", [
+        "po_line", "item", "service", "promised", "last_delivery", "ordered", "received",
+        "rejected", "price_usd", "contract_usd", "billing_problems"], [
+        (line.po_line_id, line.item, "no" if line.goods else "yes", line.promised_date,
+         line.last_date, line.ordered, line.received, line.rejected, dollars(line.price_cents),
+         None if line.contract_cents is None else dollars(line.contract_cents),
+         " ".join(line.problems))
+        for line in scorecard.due_lines(g.conn, supplier_id, *chosen, problems)])
 
 
 @pages.get("/<supplier_id>")

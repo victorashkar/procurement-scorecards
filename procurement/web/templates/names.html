@@ -3,7 +3,8 @@
 {% block content %}
 <h1>Supplier names to review</h1>
 <p class="hint">These names were typed on orders and are not close enough to one supplier to be linked automatically.
-  Until you decide, their spend is shown as unlinked and counts for no supplier. A new load of data starts the list again.</p>
+  Until you decide, their spend is shown as unlinked and counts for no supplier. Decisions are kept when new data is loaded,
+  as long as the name and the supplier are still in it. <a href="{{ url_for('names.export') }}">Download the list as CSV</a>.</p>
 <table>
   <thead><tr><th>Typed name</th><th class="number">Lines</th><th class="number">Spend</th><th>Closest (similarity)</th><th>Decision</th></tr></thead>
   <tbody>
