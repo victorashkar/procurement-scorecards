@@ -31,9 +31,15 @@ class InvoicePageTests(SampleTestCase):
 
     def test_wider_tolerance_lets_more_pass(self):
         count = len(self.exported("?kind=PRICE"))
-        fewer = len(self.exported("?kind=PRICE&price_tolerance=4%25"))
+        fewer = len(self.exported("?kind=PRICE&price_share=4%25&price_limit=1000000"))
         self.assertTrue(0 < fewer < count)
-        self.assertEqual(self.exported("?kind=PRICE&price_tolerance=100%25"), [])
+        self.assertEqual(self.exported("?kind=PRICE&price_share=100%25&price_limit=1000000"), [])
+
+    def test_dollar_limit_holds_small_shares_of_big_bills(self):
+        tight = len(self.exported("?kind=PRICE&price_limit=0"))
+        self.assertGreater(tight, len(self.exported("?kind=PRICE")))
+        self.assertIn("$100.00 on one", self.page(
+            f"/invoices/{self.problems[0].po_line_id}"))
 
     def test_line_page_explains_its_problem(self):
         for kind in ("PRICE", "QUANTITY", "DUPLICATE", "NO_RECEIPT"):
@@ -49,7 +55,8 @@ class InvoicePageTests(SampleTestCase):
 
     def test_wrong_input(self):
         self.page("/invoices/?kind=ODD", status=400)
-        self.page("/invoices/?price_tolerance=2", status=400)
+        self.page("/invoices/?price_share=2", status=400)
+        self.page("/invoices/?price_limit=-5", status=400)
         self.page("/invoices/L999999", status=404)
 
 

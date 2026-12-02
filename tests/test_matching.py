@@ -11,7 +11,8 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_po(self.conn, "L1", quantity=100, price=1000)
 
     def found(self, **limits):
-        return [(p.kind, p.cents) for p in matching.match_all(self.conn, **limits)]
+        tolerances = matching.TOLERANCES._replace(**limits)
+        return [(p.kind, p.cents) for p in matching.match_all(self.conn, tolerances)]
 
     def test_everything_agrees(self):
         add_receipt(self.conn, "L1")
@@ -25,12 +26,26 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_receipt(self.conn, "L1")
         add_invoice(self.conn, "L1", price=1020)
         self.assertEqual(self.found(), [("PRICE", 2000)])
-        self.assertEqual(self.found(price_tolerance=0.02), [])
+        self.assertEqual(self.found(price_share=0.02), [])
 
     def test_price_exactly_at_tolerance_passes(self):
         add_receipt(self.conn, "L1")
         add_invoice(self.conn, "L1", price=1010)
         self.assertEqual(self.found(), [])
+
+    def test_small_share_of_a_big_bill_is_held_by_the_dollar_limit(self):
+        # 0.5% is inside the share, but 10,000 units x $0.05 = $500 is above $100.
+        add_po(self.conn, "L2", quantity=10_000)
+        add_receipt(self.conn, "L2", quantity=10_000)
+        add_invoice(self.conn, "L2", quantity=10_000, price=1005)
+        self.assertEqual(self.found(), [("PRICE", 50000)])
+        self.assertEqual(self.found(price_cents=50000), [])
+
+    def test_large_share_of_a_small_bill_is_held_by_the_share(self):
+        # 20% above the order, but only 100 x $2 = $200 at risk.
+        add_receipt(self.conn, "L1")
+        add_invoice(self.conn, "L1", price=1200)
+        self.assertEqual(self.found(price_cents=1_000_000), [("PRICE", 20000)])
 
     def test_price_below_po_is_not_a_problem(self):
         add_receipt(self.conn, "L1")
@@ -41,7 +56,7 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_receipt(self.conn, "L1", quantity=100, rejected=10)
         add_invoice(self.conn, "L1", quantity=100)
         self.assertEqual(self.found(), [("QUANTITY", 10000)])
-        self.assertEqual(self.found(qty_tolerance=0.2), [])
+        self.assertEqual(self.found(qty_share=0.2), [])
 
     def test_billed_with_nothing_received(self):
         add_invoice(self.conn, "L1")
@@ -76,7 +91,7 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_receipt(self.conn, "L1", quantity=120)
         add_invoice(self.conn, "L1", quantity=120)
         self.assertEqual(self.found(), [("OVER_ORDER", 20000)])
-        self.assertEqual(self.found(qty_tolerance=0.2), [])
+        self.assertEqual(self.found(qty_share=0.2), [])
 
     def test_over_delivery_billed_as_ordered_is_fine(self):
         add_receipt(self.conn, "L1", quantity=120)

@@ -28,12 +28,17 @@ KINDS = {
     NO_RECEIPT: "billed, nothing received",
 }
 
-# Shares of the PO price and of the accepted or ordered quantity.
-PRICE_TOLERANCE = 0.01
-QTY_TOLERANCE = 0.0
+# How far a bill may be off before it is held.
+#   price_share  - share of the PO price a unit may be billed above it
+#   price_cents  - and at most this many cents above the order on one invoice;
+#                  a price variance must be inside both limits to pass
+#   qty_share    - share of the accepted or ordered quantity billed beyond it
+# Accounts payable teams often say "the lesser of 1% or $100".
+Tolerances = namedtuple("Tolerances", "price_share price_cents qty_share")
+TOLERANCES = Tolerances(price_share=0.01, price_cents=10_000, qty_share=0.0)
 
 
-def match_all(conn, price_tolerance=PRICE_TOLERANCE, qty_tolerance=QTY_TOLERANCE):
+def match_all(conn, tolerances=TOLERANCES):
     """Check every invoiced PO line. Returns a list of Problems."""
     accepted = dict(conn.execute(
         "SELECT po_line_id, sum(quantity - rejected) FROM receipts GROUP BY po_line_id"))
@@ -44,16 +49,14 @@ def match_all(conn, price_tolerance=PRICE_TOLERANCE, qty_tolerance=QTY_TOLERANCE
     for po in conn.execute("SELECT po_line_id, quantity, unit_price_cents FROM po_lines"):
         line = po["po_line_id"]
         if line in invoices:
-            problems += match_line(po, accepted.get(line), invoices[line],
-                                   price_tolerance, qty_tolerance)
+            problems += match_line(po, accepted.get(line), invoices[line], tolerances)
     return problems
 
 
 LineFacts = namedtuple("LineFacts", "po receipts invoices problems")
 
 
-def line_facts(conn, po_line_id, price_tolerance=PRICE_TOLERANCE,
-               qty_tolerance=QTY_TOLERANCE):
+def line_facts(conn, po_line_id, tolerances=TOLERANCES):
     """Order, receipts, invoices and problems of one PO line, or None."""
     po = conn.execute(
         "SELECT p.*, i.description, s.name FROM po_lines p JOIN items i USING (item_id) "
@@ -65,12 +68,11 @@ def line_facts(conn, po_line_id, price_tolerance=PRICE_TOLERANCE,
     invoices = conn.execute("SELECT * FROM invoices WHERE po_line_id = ? "
                             "ORDER BY invoice_date, invoice_id", (po_line_id,)).fetchall()
     accepted = sum(r["quantity"] - r["rejected"] for r in receipts) if receipts else None
-    problems = (match_line(po, accepted, invoices, price_tolerance, qty_tolerance)
-                if invoices else [])
+    problems = match_line(po, accepted, invoices, tolerances) if invoices else []
     return LineFacts(po, receipts, invoices, problems)
 
 
-def match_line(po, accepted, invoices, price_tolerance, qty_tolerance):
+def match_line(po, accepted, invoices, tolerances):
     """Check one PO line. accepted is None when nothing was received at all."""
     line, po_cents = po["po_line_id"], po["unit_price_cents"]
     if accepted is None:
@@ -88,19 +90,19 @@ def match_line(po, accepted, invoices, price_tolerance, qty_tolerance):
 
     for invoice in unique:
         over = invoice["unit_price_cents"] - po_cents
-        if over > po_cents * price_tolerance:
-            problems.append(
-                Problem(line, PRICE, over * invoice["quantity"], invoice["invoice_id"]))
+        at_risk = over * invoice["quantity"]
+        if over > po_cents * tolerances.price_share or at_risk > tolerances.price_cents:
+            problems.append(Problem(line, PRICE, at_risk, invoice["invoice_id"]))
 
     # Duplicates are left out here so one mistake is not reported twice.
     billed = sum(invoice["quantity"] for invoice in unique)
     extra = billed - accepted
-    if extra > accepted * qty_tolerance:
+    if extra > accepted * tolerances.qty_share:
         problems.append(Problem(line, QUANTITY, extra * po_cents, unique[-1]["invoice_id"]))
     # Units billed beyond the delivery are already in QUANTITY; the rest of what
     # is above the order was delivered, but nobody asked for it.
     unordered = min(billed, accepted) - po["quantity"]
-    if unordered > po["quantity"] * qty_tolerance:
+    if unordered > po["quantity"] * tolerances.qty_share:
         problems.append(Problem(line, OVER_ORDER, unordered * po_cents, unique[-1]["invoice_id"]))
     return problems
 

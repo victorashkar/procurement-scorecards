@@ -16,18 +16,25 @@ PAGE_ROWS = 300
 
 
 def tolerances():
-    return {
-        "price_tolerance": number(request.args, "price_tolerance", "Price tolerance",
-                                  matching.PRICE_TOLERANCE, 0, 1),
-        "qty_tolerance": number(request.args, "qty_tolerance", "Quantity tolerance",
-                                matching.QTY_TOLERANCE, 0, 1),
-    }
+    default = matching.TOLERANCES
+    return matching.Tolerances(
+        price_share=number(request.args, "price_share", "Price tolerance", default.price_share,
+                           0, 1),
+        price_cents=round(100 * number(request.args, "price_limit", "Price limit per invoice",
+                                       default.price_cents / 100, 0, 1e9)),
+        qty_share=number(request.args, "qty_share", "Quantity tolerance", default.qty_share, 0, 1))
+
+
+def query(chosen):
+    """The tolerances as they are typed in the form, for links and the CSV."""
+    return {"price_share": chosen.price_share, "price_limit": chosen.price_cents / 100,
+            "qty_share": chosen.qty_share}
 
 
 def found():
     """(all problems, the chosen kind, problems of that kind with the most money first)."""
     kind = choice(request.args, "kind", "Problem", [ALL, *matching.KINDS])
-    problems = matching.match_all(g.conn, **tolerances())
+    problems = matching.match_all(g.conn, tolerances())
     shown = [problem for problem in problems if kind in (ALL, problem.kind)]
     return problems, kind, sorted(shown, key=lambda p: (-p.cents, p.po_line_id))
 
@@ -47,7 +54,7 @@ def show():
         counts[problem.kind] += 1
     return render_template(
         "invoices.html", kinds=matching.KINDS, all_kinds=ALL, kind=kind, counts=counts,
-        shown=shown, rows=shown[:PAGE_ROWS], supplier_of=suppliers(), settings=tolerances(),
+        shown=shown, rows=shown[:PAGE_ROWS], supplier_of=suppliers(), settings=query(tolerances()),
         chart=charts.bars([(matching.KINDS[k], money[k], None) for k in matching.KINDS],
                           charts.whole_dollars))
 
@@ -64,9 +71,9 @@ def export():
 
 @pages.get("/<po_line_id>")
 def line(po_line_id):
-    settings = tolerances()
-    facts = matching.line_facts(g.conn, po_line_id, **settings)
+    chosen = tolerances()
+    facts = matching.line_facts(g.conn, po_line_id, chosen)
     if facts is None:
         abort(404)
-    return render_template("line.html", facts=facts, settings=settings,
+    return render_template("line.html", facts=facts, tolerances=chosen,
                            sentences=matching.explain(facts))

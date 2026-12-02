@@ -21,7 +21,7 @@ first. Finished items are ticked and stay in the list.
 - [x] The scorecard charges overdue lines that never arrived
 - [ ] Credit notes (negative invoices) and returns
 - [ ] Orders for services, which have no receipt (two-way match)
-- [ ] Tolerance as a percentage and a dollar limit together
+- [x] Tolerance as a percentage and a dollar limit together
 - [ ] Incoterms: which freight and duty the quote already includes
 - [ ] Duty on the customs value (goods plus freight where the country uses CIF)
 - [ ] Contracts with a minimum volume or price tiers

@@ -11,13 +11,15 @@
       {% endfor %}
     </select>
   </label>
-  <label>Price tolerance <input name="price_tolerance" value="{{ settings.price_tolerance }}"></label>
-  <label>Quantity tolerance <input name="qty_tolerance" value="{{ settings.qty_tolerance }}"></label>
+  <label>Price tolerance <input name="price_share" value="{{ settings.price_share }}"></label>
+  <label>Price limit per invoice, $ <input name="price_limit" value="{{ settings.price_limit }}"></label>
+  <label>Quantity tolerance <input name="qty_share" value="{{ settings.qty_share }}"></label>
   <button>Show</button>
   <a href="{{ url_for('invoices.export', kind=kind, **settings) }}">Download CSV</a>
 </form>
-<p class="hint">A bill is compared with the order and with what was received and accepted. A tolerance of 0.01 (or 1%)
-  lets a price up to 1% above the order pass.</p>
+<p class="hint">A bill is compared with the order and with what was received and accepted. A price above the order
+  passes only when it is inside both limits: a tolerance of 0.01 (or 1%) and a limit of $100 let a price up to 1% above the
+  order pass, as long as the bill is no more than $100 above the order in total.</p>
 <h2>Money at risk</h2>
 {{ chart }}
 <h2>Problems</h2>

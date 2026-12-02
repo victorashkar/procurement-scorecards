@@ -9,7 +9,8 @@
 {% else %}
 <p class="notice">Not billed yet.</p>
 {% endif %}
-<p class="hint">Price tolerance {{ settings.price_tolerance | percent }}, quantity tolerance {{ settings.qty_tolerance | percent }}.</p>
+<p class="hint">A price passes up to {{ tolerances.price_share | percent }} above the order and {{ tolerances.price_cents | money }} on one
+  invoice; quantity tolerance {{ tolerances.qty_share | percent }}.</p>
 
 <h2>Order {{ facts.po.po_number }}</h2>
 <table>
