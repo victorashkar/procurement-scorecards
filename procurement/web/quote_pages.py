@@ -2,7 +2,7 @@
 
 from flask import Blueprint, abort, g, render_template, request
 
-from procurement import award, db, landed_cost, quotes, scorecard, sensitivity
+from procurement import award, db, landed_cost, quotes, scorecard, sensitivity, split
 from procurement.web import charts
 from procurement.web.export import csv_file
 from procurement.web.inputs import number, whole_number
@@ -51,6 +51,11 @@ def asked(rfq):
     return annual, assume, weight
 
 
+def second_share():
+    return number(request.args, "second_share", "Share of the second source",
+                  split.SECOND_SOURCE_SHARE, 0.05, 0.5)
+
+
 @pages.get("/<rfq_id>")
 def detail(rfq_id):
     rfq = find_rfq(rfq_id)
@@ -61,6 +66,8 @@ def detail(rfq_id):
     best, cheapest = quotes.recommend(offers), quotes.lowest_list_price(offers)
     quoted = {quote.quote_id: quote for quote in quotes.read_quotes(g.conn, rfq_id)}
     names = {offer.quote_id: offer.name for offer in offers}
+    candidates = allowed(offers, quoted, scored)
+    share = second_share()
     return render_template(
         "rfq.html", rfq=rfq, annual=annual, assume=assume, price_weight=weight, offers=offers,
         best=best, cheapest=cheapest, names=names,
@@ -70,20 +77,32 @@ def detail(rfq_id):
         gap=quotes.cost_gap(cheapest.cost, best.cost) if best else [],
         values=award.best_value(offers, scores, weight),
         awards=award.compare(offers, scores, weight),
-        firmness=firmness(rfq_id, offers, scored, annual, assume) if best else None,
-        links={"annual_qty": annual, **assume._asdict(), "price_weight": weight},
+        firmness=firmness(candidates, offers, annual, assume) if best else None,
+        cheapest_plan=split.best(candidates, annual, assume), second_share=share,
+        dual_plan=split.best(candidates, annual, assume, min_share=share),
+        links={"annual_qty": annual, **assume._asdict(), "price_weight": weight,
+               "second_share": share},
         chart=charts.stacked_bars(
             [(offer.name, [getattr(offer.cost, part) for part in DRAWN_PARTS])
              for offer in offers], DRAWN_PARTS, lambda dollars: f"${dollars:,.0f}"))
 
 
-def firmness(rfq_id, offers, scored, annual, assume):
-    """({quote: price cut needed to win}, tipping points) for quotes not blocked."""
+def allowed(offers, quoted, scored):
+    """Candidates for firmness and splits: every quote whose supplier is not graded D.
+
+    Capacity is left to the callers, because a split can use a supplier that
+    cannot deliver everything alone.
+    """
     rates = {card.supplier_id: quotes.reject_rate(card) for card in scored}
-    allowed = {offer.quote_id for offer in offers if not offer.blocked}
-    candidates = [
-        sensitivity.Candidate(quote, rates.get(quote.supplier_id, quotes.DEFAULT_REJECT_RATE))
-        for quote in quotes.read_quotes(g.conn, rfq_id) if quote.quote_id in allowed]
+    return [sensitivity.Candidate(quoted[offer.quote_id],
+                                  rates.get(offer.supplier_id, quotes.DEFAULT_REJECT_RATE))
+            for offer in offers if offer.grade != quotes.BLOCKED_GRADE]
+
+
+def firmness(candidates, offers, annual, assume):
+    """({quote: price cut needed to win}, tipping points) for quotes not blocked."""
+    able = {offer.quote_id for offer in offers if not offer.blocked}
+    candidates = [c for c in candidates if c.quote.quote_id in able]
     target = quotes.recommend(offers).cost.total
     cuts = {c.quote.quote_id: sensitivity.target_cut(c, annual, target, assume)
             for c in candidates}

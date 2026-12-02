@@ -11,6 +11,7 @@
   <label>Capital rate <input name="capital_rate" value="{{ assume.capital_rate }}"></label>
   <label>Reject handling share <input name="reject_cost_share" value="{{ assume.reject_cost_share }}"></label>
   <label>Weight of price (best value) <input name="price_weight" value="{{ price_weight }}"></label>
+  <label>Second source at least <input name="second_share" value="{{ second_share }}"></label>
   <button>Compare</button>
   <a href="{{ url_for('quotes.detail', rfq_id=rfq.rfq_id) }}">Reset</a>
   <a href="{{ url_for('quotes.export', rfq_id=rfq.rfq_id, **links) }}">Download CSV</a>
@@ -51,8 +52,32 @@
 <p class="hint">The Incoterm says which costs the price already holds. Under EXW, FCA, FAS and FOB the buyer pays the main
   carriage; under C and D rules the seller does; under DDP the seller also pays import duty.</p>
 
+{% macro plan_table(plan) %}
+<table>
+  <thead><tr><th>Supplier</th><th class="number">Units a year</th><th class="number">Order size</th><th class="number">Landed cost a year</th></tr></thead>
+  <tbody>{% for part in plan.parts %}<tr><td>{{ names[part.quote_id] }}</td><td class="number">{{ "{:,}".format(part.qty) }}</td>
+    <td class="number">{{ part.cost.order_qty }}</td><td class="number">{{ usd(part.cost.total) }}</td></tr>{% endfor %}</tbody>
+  <tfoot><tr><th colspan="3">Together</th><th class="number">{{ usd(plan.total) }}</th></tr></tfoot>
+</table>
+{% endmacro %}
+<h2>One supplier or two</h2>
+{% if not cheapest_plan %}
+<p class="notice">No supplier, and no pair of suppliers that are not graded D, can deliver {{ "{:,}".format(annual) }} a year.</p>
+{% else %}
+<p>Cheapest way to buy {{ "{:,}".format(annual) }} a year{{ ", split because no single supplier can deliver it all" if cheapest_plan.parts | length > 1 }}:</p>
+{{ plan_table(cheapest_plan) }}
+{% if dual_plan and dual_plan.parts != cheapest_plan.parts %}
+<p>With a second source taking at least {{ second_share | percent }}, as a reserve in case one supplier fails, it costs
+  {{ usd(dual_plan.total - cheapest_plan.total) }} a year more:</p>
+{{ plan_table(dual_plan) }}
+{% elif not dual_plan %}<p>No two suppliers can share the volume with at least {{ second_share | percent }} each.</p>{% endif %}
+<p class="hint">Each part is costed at its own yearly quantity, so a smaller share may lose a price break and spreads the
+  fixed cost of each order over fewer units. Shares are tried in steps of 5%. The extra cost of a second source is the
+  price of the insurance; whether it is worth it depends on how likely and how costly a failure is.</p>
+{% endif %}
+
 {% if not best %}
-<p class="notice">Every supplier that quoted is graded D, so none is recommended.</p>
+<p class="notice">Every supplier that quoted is graded D or cannot deliver the whole volume, so none is recommended alone.</p>
 {% else %}
 <h2>Who wins, by method</h2>
 <table>

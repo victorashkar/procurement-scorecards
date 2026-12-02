@@ -46,6 +46,22 @@ class QuotePageTests(SampleTestCase):
         self.conn.commit()
         self.assertIn("CIF includes the main carriage", self.page(f"/quotes/{rfq_id}"))
 
+    def test_one_supplier_or_two(self):
+        text = self.page("/quotes/RFQ001")
+        self.assertIn("One supplier or two", text)
+        self.assertIn("With a second source taking at least 20.0%", text)
+        self.assertIn("at least 40.0%", self.page("/quotes/RFQ001?second_share=40%25"))
+        self.page("/quotes/RFQ001?second_share=0.9", status=400)
+
+    def test_capacity_forces_a_split(self):
+        rfq_id = "RFQ001"
+        self.conn.execute("UPDATE quotes SET capacity = 1 + (SELECT annual_qty FROM rfqs "
+                          "WHERE rfq_id = ?) / 2 WHERE rfq_id = ?", (rfq_id, rfq_id))
+        self.conn.commit()
+        text = self.page(f"/quotes/{rfq_id}")
+        self.assertIn("split because no single supplier can deliver it all", text)
+        self.assertIn("none is recommended", text)
+
     def test_exported_parts_add_up(self):
         rows = self.exported("RFQ001")
         self.assertGreater(len(rows), 1)

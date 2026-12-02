@@ -126,6 +126,18 @@ A supplier graded D is shown but never chosen, and neither is one whose quote sa
 can deliver less than the yearly quantity (`capacity`). One without a grade gets the
 score 70.
 
+**One supplier or two** (`split.py`). The yearly quantity can be shared between two
+suppliers in steps of 5%; each part is costed with its own landed cost at its own
+volume. A split is needed when no single quote has the capacity, and chosen when the
+buyer wants a second source (by default at least 20%). Splitting usually costs more,
+because the smaller volume loses price breaks and pays the fixed cost of each order on
+fewer units; the page shows that extra cost, which is the price of the insurance.
+
+| Approach | Right for |
+|---|---|
+| One supplier | standard items with several able suppliers; lowest cost |
+| Two suppliers | critical items (strategic or bottleneck on the Kraljic matrix), or when capacity is short |
+
 **Firmness** (`sensitivity.py`). The price cut a losing supplier would need, found by
 halving the interval 40 times, and how far each assumption can move alone before another
 quote wins.

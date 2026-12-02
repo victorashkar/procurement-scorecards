@@ -35,7 +35,7 @@ first. Finished items are ticked and stay in the list.
 - [x] Purchase price variance against contract and against last year
 - [x] Kraljic matrix: spend against supply risk
 - [ ] Supply risk that a person can correct per category
-- [ ] Split award between two suppliers, with capacity limits
+- [x] Split award between two suppliers, with capacity limits
 - [ ] Order size: yearly EOQ next to lot sizing for uneven demand
 - [x] On time by line, by units and in full (OTIF), and when each is right
 - [x] Early-payment discounts and what it costs to skip them
