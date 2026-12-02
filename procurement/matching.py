@@ -140,8 +140,8 @@ def sort_bills(invoices, accepted):
     unique, repeats = [], []
     for invoice in bills:
         billed = sum(earlier["quantity"] for earlier in unique) + credited
-        over_billed = accepted is not None and billed + invoice["quantity"] > accepted
-        if any(is_repeat(invoice, earlier, over_billed) for earlier in unique):
+        covered = accepted is not None and billed >= accepted
+        if any(is_repeat(invoice, earlier, covered) for earlier in unique):
             repeats.append(invoice)
         else:
             unique.append(invoice)
@@ -149,15 +149,17 @@ def sort_bills(invoices, accepted):
     return Bills(unique, repeats, cancelled, net)
 
 
-def is_repeat(invoice, earlier, over_billed):
+def is_repeat(invoice, earlier, covered):
     """Same invoice number apart from punctuation, or a look-alike bill.
 
     Two equal bills are normal when an order arrives in two equal shipments,
-    so a look-alike only counts if it bills for more than was accepted.
+    so a look-alike only counts when the bills before it already cover all
+    that was accepted. Otherwise part of it is owed, and only the units above
+    the delivery are wrong (a QUANTITY problem).
     """
     if plain(invoice["invoice_number"]) == plain(earlier["invoice_number"]):
         return True
-    return (over_billed
+    return (covered
             and invoice["quantity"] == earlier["quantity"]
             and invoice["unit_price_cents"] == earlier["unit_price_cents"])
 

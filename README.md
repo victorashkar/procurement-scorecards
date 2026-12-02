@@ -103,50 +103,50 @@ synthetic data.
 
 | PO lines | Load CSV | Link names | 3-way match | Scorecards | Spend | All steps | Lines/s |
 |---|---|---|---|---|---|---|---|
-| 5,000 | 83 ms | 321 ms | 16 ms | 11 ms | 13 ms | 0.45 s | 11,235 |
-| 20,000 | 324 ms | 906 ms | 69 ms | 43 ms | 52 ms | 1.39 s | 14,345 |
-| 50,000 | 813 ms | 1,710 ms | 181 ms | 111 ms | 130 ms | 2.96 s | 16,900 |
+| 5,000 | 79 ms | 306 ms | 21 ms | 10 ms | 13 ms | 0.43 s | 11,665 |
+| 20,000 | 302 ms | 901 ms | 88 ms | 42 ms | 51 ms | 1.39 s | 14,423 |
+| 50,000 | 757 ms | 1,727 ms | 237 ms | 106 ms | 129 ms | 2.97 s | 16,858 |
 
 ### Accuracy (5 data sets of 10,000 PO lines)
 
 | Supplier names on PO lines | Lines | Share |
 |---|---|---|
-| Vendor is in the master list | 48972 | 100% |
-| - linked by plain text equality (baseline) | 24366 | 49.8% |
-| - linked correctly by this tool | 48764 | 99.6% |
-| - left for review | 208 | 0.4% |
+| Vendor is in the master list | 48998 | 100% |
+| - linked by plain text equality (baseline) | 24526 | 50.1% |
+| - linked correctly by this tool | 48803 | 99.6% |
+| - left for review | 195 | 0.4% |
 | - linked to the wrong supplier | 0 | 0.0% |
-| Vendor is not in the master list | 1028 | 100% |
+| Vendor is not in the master list | 1002 | 100% |
 | - linked by mistake | 0 | 0.0% |
 
 | Three-way match | Planted | Flagged | Correct | Precision | Recall |
 |---|---|---|---|---|---|
-| PRICE | 642 | 580 | 580 | 100.0% | 90.3% |
-| QUANTITY | 548 | 548 | 548 | 100.0% | 100.0% |
-| OVER_ORDER | 571 | 507 | 507 | 100.0% | 88.8% |
-| DUPLICATE | 599 | 599 | 599 | 100.0% | 100.0% |
-| NO_RECEIPT | 618 | 618 | 618 | 100.0% | 100.0% |
+| PRICE | 454 | 430 | 430 | 100.0% | 94.7% |
+| QUANTITY | 461 | 462 | 461 | 99.8% | 100.0% |
+| OVER_ORDER | 443 | 410 | 410 | 100.0% | 92.6% |
+| DUPLICATE | 607 | 606 | 606 | 100.0% | 99.8% |
+| NO_RECEIPT | 516 | 516 | 516 | 100.0% | 100.0% |
 
 ### Quotes
 
 | Measure | Result |
 |---|---|
-| Quotes checked | 1000 |
-| Search finds the same cost as trying every order size | 1000 of 1000 |
+| Quotes checked | 1125 |
+| Search finds the same cost as trying every order size | 1125 of 1125 |
 | Average order sizes tried per quote | 3.2 |
-| Search time against trying every size | 161x faster |
-| RFQs with a recommendation | 197 |
-| RFQs where the lowest list price is not the lowest landed cost | 62 (31.5%) |
-| Average extra landed cost of the lowest list price in those RFQs | 8.6% |
+| Search time against trying every size | 190x faster |
+| RFQs with a recommendation | 224 |
+| RFQs where the lowest list price is not the lowest landed cost | 77 (34.4%) |
+| Average extra landed cost of the lowest list price in those RFQs | 9.2% |
 
 ### Methods
 
 | Measure | Result |
 |---|---|
-| Rank agreement of weighted points and cost ratio (lowest to highest seed) | 0.62 to 0.73 |
-| RFQs with an award | 197 |
-| Lowest price and lowest landed cost choose another quote | 62 (31.5%) |
-| Lowest landed cost and best value choose another quote | 70 (35.5%) |
+| Rank agreement of weighted points and cost ratio (lowest to highest seed) | 0.47 to 0.75 |
+| RFQs with an award | 224 |
+| Lowest price and lowest landed cost choose another quote | 77 (34.4%) |
+| Lowest landed cost and best value choose another quote | 80 (35.7%) |
 
 How to read this:
 
@@ -154,12 +154,19 @@ How to read this:
   never reads.
 - The generator plants the kinds of errors the rules look for, so these numbers
   show that the rules work as designed. They do not predict results on real data.
-- PRICE recall is below 100% because some planted overcharges are under the 1%
-  tolerance and pass on purpose.
+- PRICE recall is below 100% because some planted overcharges are under both the 1%
+  and the $100 limit and pass on purpose. All 24 that were not flagged are of that
+  kind.
 - OVER_ORDER recall is below 100% because a rejected or missing part of the delivery
-  can bring the accepted total back to the ordered quantity or below. All 64 lines
+  can bring the accepted total back to the ordered quantity or below. All 33 lines
   that were not flagged are of that kind.
-- Of the 200 requests for quotation, 197 get a recommendation. In the other 3
+- One line has two bills of 5 for 9 accepted units and then a bill of 4. Without a
+  repeated invoice number the data cannot say which bill is the repeat; the line is
+  flagged as QUANTITY instead of DUPLICATE, with the same 5 units at risk.
+- A quarter of the planted PRICE and QUANTITY errors are put right by a credit note
+  before payment and are not in the answer key. Precision of 100% means none of them
+  was flagged.
+- Of the 225 requests for quotation, 224 get a recommendation. In the other one
   every supplier that quoted is graded D.
 - The landed-cost share and percentage depend on the invented freight and duty
   ranges. They are not a claim about real sourcing.

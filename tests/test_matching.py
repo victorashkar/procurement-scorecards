@@ -144,6 +144,15 @@ class ThreeWayMatchTests(unittest.TestCase):
         add_invoice(self.conn, "L2", quantity=40, price=5000, number="S2")
         self.assertEqual(self.found(), [("DUPLICATE", 200000)])
 
+    def test_equal_bill_that_is_partly_owed_is_too_many_units_not_a_repeat(self):
+        # Two shipments of 5, one unit rejected: 9 accepted, billed 5 + 5.
+        add_po(self.conn, "L2", quantity=10)
+        add_receipt(self.conn, "L2", quantity=5)
+        add_receipt(self.conn, "L2", quantity=5, rejected=1)
+        add_invoice(self.conn, "L2", quantity=5, number="A1")
+        add_invoice(self.conn, "L2", quantity=5, number="A2", dated="2025-02-03")
+        self.assertEqual(self.found(), [("QUANTITY", 1000)])
+
     def test_accepted_and_billed_above_the_order(self):
         add_receipt(self.conn, "L1", quantity=120)
         add_invoice(self.conn, "L1", quantity=120)
