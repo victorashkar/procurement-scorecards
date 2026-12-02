@@ -5,24 +5,34 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, g, redirect, render_template, request, url_for
 
-from procurement import generate, loader, workspace
+from procurement import checks, generate, loader, workspace
+from procurement.web.export import csv_file
 from procurement.web.inputs import InputError, whole_number
 
 pages = Blueprint("data", __name__)
 
 # Without these there is nothing to analyse.
 REQUIRED = ("suppliers", "items", "po_lines")
+SHOWN_FINDINGS = 100
 
 
 @pages.get("/data")
 def show():
-    tables, rejected = [], []
+    tables, rejected, findings = [], [], []
     if g.conn:
         tables = [(table, g.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0])
                   for table in loader.TABLES]
         rejected = workspace.rejected_rows(g.conn)
-    return render_template("data.html", tables=tables, rejected=rejected,
+        findings = checks.run(g.conn)
+    return render_template("data.html", tables=tables, rejected=rejected, findings=findings,
+                           shown_findings=SHOWN_FINDINGS, price_factor=checks.PRICE_FACTOR,
                            columns=loader.TABLES, optional=loader.OPTIONAL, required=REQUIRED)
+
+
+@pages.get("/data/checks.csv")
+def export_checks():
+    found = checks.run(g.conn) if g.conn else []
+    return csv_file("rows_to_check", ["rule", "record", "detail"], found)
 
 
 @pages.post("/data/sample")

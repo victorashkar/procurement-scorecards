@@ -21,7 +21,7 @@ from procurement.web.inputs import InputError
 
 MAX_UPLOAD = 50 * 1024 * 1024
 # Pages that work before any data is loaded.
-OPEN_PAGES = {"data.show", "data.sample", "data.upload", "static"}
+OPEN_PAGES = {"data.show", "data.sample", "data.upload", "data.export_checks", "static"}
 
 
 def create_app(db_path="workspace.db"):

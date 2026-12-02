@@ -52,6 +52,13 @@ class CommandLineTests(unittest.TestCase):
         _, text, _ = run("load", "--data", self.data, "--db", self.db)
         self.assertIn("REJECTED items.csv line 47: description", text)
 
+    def test_rows_to_check_are_printed(self):
+        run("generate", "--out", self.data, "--lines", 50)
+        with open(self.data / "po_lines.csv", "a", encoding="utf-8") as handle:
+            handle.write("L999999,PO9,2025-03-05,Someone,I001,10,1.00,2025-02-01\n")
+        _, text, _ = run("load", "--data", self.data, "--db", self.db)
+        self.assertIn("CHECK L999999 (promised before ordered)", text)
+
     def test_errors_are_short_and_set_the_exit_code(self):
         self.prepare()
         for argv in (("report", "--db", "missing.db"), ("quotes", "NOPE", "--db", self.db),

@@ -12,6 +12,12 @@ is left out and listed with file, line and reason; it is never repaired by guess
 The new database is built next to the old one and replaces it only when the whole load
 worked.
 
+`checks.py` then looks for rows that loaded but contradict another fact: a delivery,
+bill or promised date before the order, a contract that ends before it starts, or a
+unit price more than 5 times above or below the item's median (often a price per box
+typed as a price per unit). These stay in the data and are listed on the Data page,
+because only a person can say which number is wrong.
+
 ## 2. Link supplier names (`names.py`)
 
 Buyers type "ACME MFG" and "Acme Manufacturing, Inc.". Both are cleaned (case,

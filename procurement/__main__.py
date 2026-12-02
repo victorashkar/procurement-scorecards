@@ -5,7 +5,17 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from procurement import db, generate, matching, names, quotes, report, scorecard, workspace
+from procurement import (
+    checks,
+    db,
+    generate,
+    matching,
+    names,
+    quotes,
+    report,
+    scorecard,
+    workspace,
+)
 
 
 def cmd_generate(args):
@@ -23,6 +33,10 @@ def cmd_load(args):
         print(f"REJECTED {bad.file} line {bad.line}: {bad.reason}")
     unlinked = sum(match.supplier_id is None for match in loaded.matches.values())
     print(f"{len(loaded.matches)} supplier spellings, {unlinked} need review")
+    conn = db.connect(args.db)
+    for finding in checks.run(conn):
+        print(f"CHECK {finding.record} ({finding.rule}): {finding.detail}")
+    conn.close()
 
 
 def cmd_report(args):

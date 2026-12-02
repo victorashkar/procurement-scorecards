@@ -42,6 +42,17 @@ class EmptyTests(WebTestCase):
                     po_lines=PO_LINES + b"L2,PO1,2025-13-05,ACME,I1,10,2.50,2025-02-01\n")
         self.assertIn("order_date: not a date", self.page("/data"))
 
+    def test_rows_that_contradict_themselves_are_listed_to_check(self):
+        self.upload(suppliers=SUPPLIERS, items=ITEMS,
+                    po_lines=PO_LINES + b"L2,PO2,2025-03-05,ACME,I1,10,2.50,2025-02-01\n"
+                                        b"L3,PO3,2025-03-05,ACME,I1,10,250.00,2025-04-01\n")
+        text = self.page("/data")
+        self.assertIn("<td>promised before ordered</td><td>L2</td>", text)
+        self.assertIn("<td>price far from the usual</td><td>L3</td>", text)
+        rows = self.client.get("/data/checks.csv").text.splitlines()
+        self.assertEqual(rows[0], "rule,record,detail")
+        self.assertEqual(len(rows), 3)
+
     def test_no_usable_order_line_leads_back_to_the_reasons(self):
         self.upload(suppliers=SUPPLIERS, items=ITEMS, po_lines=PO_LINES.replace(b"I1", b"I7"))
         response = self.client.get("/", follow_redirects=True)

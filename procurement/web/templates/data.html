@@ -56,6 +56,24 @@
 {% else %}
 <p>None.</p>
 {% endif %}
+
+<h2>Rows to check</h2>
+<p class="hint">These rows were loaded, but a fact in them contradicts another: a date before the order, or a unit price more
+  than {{ price_factor }} times above or below the item's median price (a price per box typed per unit, or a slipped decimal
+  point). They count in every result until they are corrected and loaded again.</p>
+{% if findings %}
+<p><a href="{{ url_for('data.export_checks') }}">Download all {{ findings | length }} as CSV</a></p>
+<table>
+  <thead><tr><th>Check</th><th>Record</th><th>Why</th></tr></thead>
+  <tbody>
+  {% for finding in findings[:shown_findings] %}
+    <tr><td>{{ finding.rule }}</td><td>{{ finding.record }}</td><td>{{ finding.detail }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>None.</p>
+{% endif %}
 {% endif %}
 
 <h2>Columns in each file</h2>
