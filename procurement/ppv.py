@@ -52,7 +52,8 @@ GROUP BY p.item_id
 def by_item(conn, standard, start, end):
     """One Variance per item that has a standard, most unfavourable first.
 
-    standard_cents is what the units would have cost at the standard price.
+    standard_cents is what the units would have cost at the standard price,
+    rounded to the cent.
     """
     if standard not in STANDARDS:
         raise ValueError(f"standard must be one of {', '.join(STANDARDS)}")
@@ -64,7 +65,8 @@ def by_item(conn, standard, start, end):
                                                     "base_start": base_start,
                                                     "base_end": base_end})
     names = dict(conn.execute("SELECT item_id, description FROM items"))
-    found = [Variance(item_id, names[item_id], units, paid, at_standard, paid - at_standard)
+    found = [Variance(item_id, names[item_id], units, paid, round(at_standard),
+                      paid - round(at_standard))
              for item_id, units, paid, at_standard in rows]
     return sorted(found, key=lambda v: (-v.ppv_cents, v.item_id))
 

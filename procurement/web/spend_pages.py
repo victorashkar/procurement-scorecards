@@ -2,7 +2,7 @@
 
 from flask import Blueprint, g, render_template, request, url_for
 
-from procurement import db, spend, spend_change
+from procurement import db, ppv, spend, spend_change
 from procurement.web import charts
 from procurement.web.export import csv_file, dollars
 from procurement.web.inputs import InputError, choice, period, year_to_date
@@ -73,6 +73,33 @@ def export_change():
     return csv_file("spend_change", ["item", "before_usd", "after_usd", "volume_usd", "price_usd",
                                      "mix_usd", "new_usd", "dropped_usd"], [
         (row.item, *(dollars(cents) for cents in row[2:])) for row in changes])
+
+
+@pages.get("/ppv")
+def price_variance():
+    standard, chosen, variances = asked_ppv()
+    worst = [v for v in variances if v.ppv_cents > 0][:CHART_ROWS]
+    return render_template(
+        "ppv.html", standard=standard, standards=ppv.STANDARDS, period=chosen,
+        variances=variances, total=ppv.total(variances),
+        uncovered=ppv.uncovered_spend(g.conn, *chosen, variances),
+        base=spend_change.same_days_year_before(*chosen),
+        chart=charts.bars([(v.item, v.ppv_cents, None) for v in worst], charts.whole_dollars))
+
+
+@pages.get("/ppv.csv")
+def export_ppv():
+    standard, _, variances = asked_ppv()
+    return csv_file(f"ppv_against_{standard}", ["item_id", "item", "units", "spend_usd",
+                                                "at_standard_usd", "ppv_usd"], [
+        (v.item_id, v.item, v.units, dollars(v.spend_cents), dollars(v.standard_cents),
+         dollars(v.ppv_cents)) for v in variances])
+
+
+def asked_ppv():
+    standard = choice(request.args, "standard", "Standard price", ppv.STANDARDS)
+    chosen = period(request.args, year_to_date(db.last_order(g.conn)))
+    return standard, chosen, ppv.by_item(g.conn, standard, *chosen)
 
 
 def asked_change():

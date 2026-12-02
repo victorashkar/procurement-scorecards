@@ -32,7 +32,7 @@ first. Finished items are ticked and stay in the list.
 - [x] Supplier rating: weighted points next to the cost-ratio method (SPI)
 - [x] Award: lowest price, lowest landed cost, and best value with the score counted
 - [x] Spend change split into price, volume and mix
-- [ ] Purchase price variance against contract and against last year
+- [x] Purchase price variance against contract and against last year
 - [ ] Kraljic matrix: spend against supply risk
 - [ ] Split award between two suppliers, with capacity limits
 - [ ] Order size: yearly EOQ next to lot sizing for uneven demand

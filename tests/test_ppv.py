@@ -65,7 +65,7 @@ class PriceVarianceTests(unittest.TestCase):
             self.conn, spend_change.same_days_year_before(*CURRENT), CURRENT)}
         for row in self.variances("last_year"):
             change = changes[row.item_id]
-            self.assertAlmostEqual(row.ppv_cents, change.price + change.mix, places=6)
+            self.assertAlmostEqual(row.ppv_cents, change.price + change.mix, delta=0.5)
 
     def test_total_and_order(self):
         add_contract(self.conn, "C1", price=1000)

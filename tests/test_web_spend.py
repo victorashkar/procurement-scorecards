@@ -63,6 +63,23 @@ class SpendPageTests(SampleTestCase):
         self.assertIn("must end before", self.page(
             "/spend/change?start=2024-01-01&end=2025-12-31", status=400))
 
+    def test_price_variance_page_and_export_agree(self):
+        for standard in ("contract", "last_year"):
+            query = f"?standard={standard}&start=2025-01-01&end=2025-12-31"
+            text = self.page("/spend/ppv" + query)
+            rows = self.rows("/spend/ppv.csv" + query)
+            self.assertGreater(len(rows), 3)
+            for row in rows:
+                self.assertAlmostEqual(float(row["ppv_usd"]),
+                                       float(row["spend_usd"]) - float(row["at_standard_usd"]),
+                                       places=1)
+            self.assertIn("Purchase price variance", text)
+
+    def test_price_variance_without_a_standard(self):
+        self.assertIn("has a last year",
+                      self.page("/spend/ppv?standard=last_year&start=2024-01-01&end=2024-03-31"))
+        self.page("/spend/ppv?standard=budget", status=400)
+
     def test_empty_period(self):
         text = self.page("/spend/?start=2030-01-01&end=2030-02-01")
         self.assertIn("No orders in this period", text)

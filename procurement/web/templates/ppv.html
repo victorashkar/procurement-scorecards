@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Price variance{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('spend.show') }}">Spend</a></p>
+<h1>Purchase price variance</h1>
+<form class="filters">
+  <label>Against
+    <select name="standard">
+      {% for name, text in standards.items() %}
+      <option value="{{ name }}" {{ "selected" if name == standard }}>{{ text }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% include "_period.html" %}
+  <button>Show</button>
+  <a href="{{ url_for('spend.export_ppv', standard=standard, start=period.start, end=period.end) }}">Download CSV</a>
+</form>
+<p class="hint">PPV = units bought x (price paid - standard price). Above zero we paid more than the standard.
+  {% if standard == "contract" %}The standard is the cheapest contract for the item that was live on the order date,
+  whoever holds it.{% else %}The standard is the item's average price from {{ base[0] }} to {{ base[1] }}; it mixes
+  supplier price changes with moves between suppliers (the <a href="{{ url_for('spend.change', start=period.start, end=period.end) }}">spend change</a>
+  page splits the two).{% endif %}</p>
+
+{% if not variances %}
+<p class="notice">No item bought in this period has a {{ standards[standard] }}.</p>
+{% else %}
+<p>Variance <strong>{{ total.ppv_cents | money }}</strong> on {{ total.spend_cents | money }} of spend.
+  {{ uncovered | money }} of spend in the period has no standard and is not in this table.</p>
+<h2>Paid most above the standard</h2>
+{{ chart }}
+<table>
+  <thead><tr><th>Item</th><th class="number">Units</th><th class="number">Paid</th><th class="number">At standard</th>
+    <th class="number">Average paid</th><th class="number">Standard</th><th class="number">PPV</th></tr></thead>
+  <tbody>
+  {% for row in [total] + variances %}
+    <tr {% if loop.first %}class="total"{% endif %}><td>{{ row.item }}</td><td class="number">{{ "{:,}".format(row.units) }}</td>
+      <td class="number">{{ row.spend_cents | money }}</td><td class="number">{{ row.standard_cents | money }}</td>
+      <td class="number">{% if not loop.first %}{{ (row.spend_cents / row.units) | round | int | money }}{% endif %}</td>
+      <td class="number">{% if not loop.first %}{{ (row.standard_cents / row.units) | round | int | money }}{% endif %}</td>
+      <td class="number {{ 'bad' if row.ppv_cents > 0 }}">{{ row.ppv_cents | money }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hint">PPV = units x (average paid - standard) = paid - at standard. Amounts at the standard and averages are rounded to the cent.</p>
+{% endif %}
+{% endblock %}

@@ -14,6 +14,7 @@
   <button>Show</button>
   <a href="{{ url_for('spend.export', by=dimension, start=period.start, end=period.end) }}">Download CSV</a>
   <a href="{{ url_for('spend.change') }}">Why did spend change?</a>
+  <a href="{{ url_for('spend.price_variance') }}">Price variance</a>
 </form>
 
 <p>Ordered in this period: <strong>{{ total | money }}</strong></p>

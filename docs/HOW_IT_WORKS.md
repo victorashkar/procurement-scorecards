@@ -106,6 +106,17 @@ is an item bought elsewhere while a contract for it was live.
 units at the old average price), price (the same supplier charges more or less) and mix
 (units moved between suppliers). The parts add up to the change exactly.
 
+`ppv.py` measures purchase price variance: units x (price paid - a standard price),
+per item. Above zero means we paid more.
+
+| Standard | Answers | Weak point |
+|---|---|---|
+| Cheapest live contract for the item | how much buying off contract or above it cost | items without a contract are left out |
+| Last year's average price for the item | how much prices moved, whatever the reason | mixes supplier price rises with moves to dearer suppliers; new items are left out |
+
+Against last year, PPV equals the price part plus the mix part of the spend change for
+items bought in both years; a test checks this on random data.
+
 ## 7. Show it (`report.py`, `web/`)
 
 The command line prints Markdown. The web app has one module per area in
