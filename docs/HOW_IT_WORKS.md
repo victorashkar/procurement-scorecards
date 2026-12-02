@@ -19,7 +19,8 @@ punctuation, legal ending, common abbreviations). If the cleaned name equals exa
 master name, it is linked. Otherwise the spelling is compared, and the name is linked
 only if the closest supplier is at least 0.90 similar and 0.03 ahead of the second.
 Anything else waits on the Names page for a person. A wrong link is worse than an open
-one, because nobody looks at it again.
+one, because nobody looks at it again. What a person decides is kept when new files
+are loaded, unless the typed name or the chosen supplier is no longer in them.
 
 ## 3. Three-way match (`matching.py`)
 

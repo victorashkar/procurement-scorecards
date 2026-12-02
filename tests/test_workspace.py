@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from procurement import db, generate, workspace
+from procurement import db, generate, names, workspace
 
 
 class WorkspaceTests(unittest.TestCase):
@@ -42,6 +42,29 @@ class WorkspaceTests(unittest.TestCase):
         self.build(25)
         count = self.opened().execute("SELECT count(*) FROM po_lines").fetchone()[0]
         self.assertEqual(count, 25)
+
+    def test_name_decisions_survive_a_new_load(self):
+        self.build(40)
+        conn = db.connect(self.db)
+        typed = conn.execute("SELECT DISTINCT supplier_name FROM po_lines LIMIT 2").fetchall()
+        names.decide(conn, typed[0][0], "S002")
+        names.decide(conn, typed[1][0], None)
+        conn.close()
+        loaded = workspace.build(self.db, self.data)
+        self.assertEqual(loaded.kept, 2)
+        conn = self.opened()
+        self.assertEqual(len(names.decisions(conn)), 2)
+        self.assertEqual({row[0] for row in conn.execute(
+            "SELECT DISTINCT supplier_id FROM po_lines WHERE supplier_name = ?", typed[0])},
+            {"S002"})
+
+    def test_decision_about_a_name_that_is_gone_is_dropped(self):
+        self.build(40)
+        conn = db.connect(self.db)
+        conn.execute("INSERT INTO name_decisions VALUES ('Nobody Typed This', 'S001')")
+        conn.commit()
+        conn.close()
+        self.assertEqual(self.build(25).kept, 0)
 
     def test_failed_load_keeps_the_old_database(self):
         self.build(40)

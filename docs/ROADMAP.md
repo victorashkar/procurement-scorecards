@@ -50,7 +50,7 @@ first. Finished items are ticked and stay in the list.
 
 ## 5. Everyday use
 
-- [ ] Keep hand-made name decisions when new data is loaded
+- [x] Keep hand-made name decisions when new data is loaded
 - [ ] Saved assumptions and score weights
 - [ ] Action list per supplier (what to raise at the next review)
 - [ ] Data checks before load (dates out of order, price far from the usual one)

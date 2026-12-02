@@ -10,15 +10,19 @@ from procurement import db, loader, names
 # writes one, so reports on made-up data say so.
 SOURCE_NOTE = "source.txt"
 
-Loaded = namedtuple("Loaded", "counts rejected matches")
+# kept: name decisions carried over from the database that was replaced.
+Loaded = namedtuple("Loaded", "counts rejected matches kept")
 
 
 def build(db_path, folder):
     """Load the folder, link supplier names and put the result at db_path.
 
     The work happens in a file next to it, so a failed load leaves whatever was
-    at db_path untouched.
+    at db_path untouched. Supplier names a person decided in the old database
+    are decided the same way in the new one, as long as the typed name and the
+    chosen supplier are still there.
     """
+    earlier = old_decisions(db_path)
     part = Path(f"{db_path}.part")
     part.unlink(missing_ok=True)
     conn = db.create(part)
@@ -27,13 +31,28 @@ def build(db_path, folder):
         conn.executemany("INSERT INTO rejected_rows VALUES (?, ?, ?)", rejected)
         conn.execute("INSERT INTO load_source VALUES (?)", (read_source(folder),))
         matches = names.link_po_lines(conn)
+        kept = names.reapply(conn, earlier)
     except Exception:
         conn.close()
         part.unlink()
         raise
     conn.close()
     os.replace(part, db_path)
-    return Loaded(counts, rejected, matches)
+    return Loaded(counts, rejected, matches, kept)
+
+
+def old_decisions(db_path):
+    """[(typed name, supplier_id or None)] decided in the database at db_path."""
+    if not Path(db_path).exists():
+        return []
+    try:
+        conn = db.connect(db_path)
+    except ValueError:  # another version; its decisions cannot be trusted
+        return []
+    try:
+        return conn.execute("SELECT supplier_name, supplier_id FROM name_decisions").fetchall()
+    finally:
+        conn.close()
 
 
 def read_source(folder):

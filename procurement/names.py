@@ -124,6 +124,22 @@ def decide(conn, typed, supplier_id):
     conn.commit()
 
 
+def reapply(conn, earlier):
+    """Decide again what was decided in an earlier load. Returns how many held.
+
+    A decision is dropped when no PO line has the typed name any more, or when
+    the chosen supplier is no longer in the master list.
+    """
+    kept = 0
+    for typed, supplier_id in earlier:
+        try:
+            decide(conn, typed, supplier_id)
+        except ValueError:
+            continue
+        kept += 1
+    return kept
+
+
 def undo(conn, typed):
     """Forget a decision, so the name is open again."""
     if not conn.execute("DELETE FROM name_decisions WHERE supplier_name = ?", (typed,)).rowcount:

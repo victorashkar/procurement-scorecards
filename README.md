@@ -181,5 +181,6 @@ How to read this:
   suffix, so many of those names go to review.
 - Names with the same spelling after cleaning ("Acme Inc", "Acme LLC") are never
   linked automatically.
-- A new load replaces everything, including the names decided by hand.
+- A new load replaces all data. Names decided by hand are carried over when the typed
+  name and the chosen supplier are still in the new files; the others are dropped.
 - The whole quantity goes to one supplier; splitting an award is not supported.
