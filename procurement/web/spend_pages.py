@@ -2,7 +2,7 @@
 
 from flask import Blueprint, g, render_template, request, url_for
 
-from procurement import db, ppv, spend, spend_change
+from procurement import db, kraljic, ppv, spend, spend_change
 from procurement.web import charts
 from procurement.web.export import csv_file, dollars
 from procurement.web.inputs import InputError, choice, period, year_to_date
@@ -73,6 +73,32 @@ def export_change():
     return csv_file("spend_change", ["item", "before_usd", "after_usd", "volume_usd", "price_usd",
                                      "mix_usd", "new_usd", "dropped_usd"], [
         (row.item, *(dollars(cents) for cents in row[2:])) for row in changes])
+
+
+@pages.get("/kraljic")
+def matrix():
+    chosen = period(request.args, db.period(g.conn))
+    placed = kraljic.positions(g.conn, *chosen)
+    groups = spend.by(g.conn, "category", *chosen)
+    impact_line = kraljic.impact_line(len(placed))
+    return render_template(
+        "kraljic.html", period=chosen, positions=placed, quadrants=kraljic.QUADRANTS,
+        impact_line=impact_line, risk_line=kraljic.RISK_LINE, home=kraljic.HOME_COUNTRY,
+        classes=spend.abc_classes(groups),
+        chart=charts.scatter([(p.category, p.share, p.risk) for p in placed], "Share of spend",
+                             "Supply risk", impact_line, kraljic.RISK_LINE,
+                             lambda share: f"{share:.0%}", lambda risk: f"{risk:.2f}",
+                             ("bottleneck", "strategic", "non-critical", "leverage")))
+
+
+@pages.get("/kraljic.csv")
+def export_matrix():
+    chosen = period(request.args, db.period(g.conn))
+    return csv_file("kraljic", ["category", "spend_usd", "share", "suppliers", "hhi",
+                                "import_share", "supply_risk", "quadrant"], [
+        (p.category, dollars(p.spend_cents), round(p.share, 6), p.suppliers, p.hhi,
+         round(p.import_share, 6), round(p.risk, 6), p.quadrant)
+        for p in kraljic.positions(g.conn, *chosen)])
 
 
 @pages.get("/ppv")

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Kraljic matrix{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('spend.show') }}">Spend</a></p>
+<h1>Kraljic matrix</h1>
+<form class="filters">
+  {% include "_period.html" %}
+  <button>Show</button>
+  <a href="{{ url_for('spend.export_matrix', start=period.start, end=period.end) }}">Download CSV</a>
+</form>
+<p class="hint">Each category is placed by its share of spend (profit impact) and an estimate of supply risk:
+  the average of its concentration (HHI / 10,000) and the share of its spend with suppliers outside {{ home }}.
+  The data says nothing about scarce materials, patents or switching costs, so a person should correct the
+  risk where they know better. Orders without a linked supplier are left out.</p>
+{% if not positions %}
+<p class="notice">No linked orders in this period.</p>
+{% else %}
+{{ chart }}
+<table>
+  <thead><tr><th>Category</th><th class="number">Spend</th><th class="number">Share</th><th>ABC</th><th class="number">Suppliers</th>
+    <th class="number">HHI</th><th class="number">Abroad</th><th class="number">Supply risk</th><th>Quadrant</th><th>Usual approach</th></tr></thead>
+  <tbody>
+  {% for p in positions %}
+    <tr><td>{{ p.category }}</td><td class="number">{{ p.spend_cents | money }}</td><td class="number">{{ p.share | percent }}</td>
+      <td>{{ classes.get(p.category, "") }}</td><td class="number">{{ p.suppliers }}</td><td class="number">{{ "{:,}".format(p.hhi) }}</td>
+      <td class="number">{{ p.import_share | percent }}</td>
+      <td class="number">({{ "%.2f" | format(p.hhi / 10000) }} + {{ "%.2f" | format(p.import_share) }}) / 2 = {{ "%.2f" | format(p.risk) }}</td>
+      <td>{{ p.quadrant }}</td><td>{{ quadrants[p.quadrant] }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hint">High impact: a share of at least {{ impact_line | percent }}, the average over {{ positions | length }} categories.
+  High risk: {{ "%.2f" | format(risk_line) }} or more. ABC classes look at spend alone, so an A category can be leverage or
+  strategic, and a C category can still be a bottleneck that stops production.</p>
+{% endif %}
+{% endblock %}

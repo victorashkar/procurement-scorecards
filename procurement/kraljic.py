@@ -9,7 +9,8 @@ from orders directly, so it is estimated from two facts the data holds:
     supply risk = average of the two, from 0 to 1
 
 A category is high impact when its share is at least the average share (so a
-single category is), and high risk at 0.5 or more. The four quadrants call for different work:
+single category is), and high risk at 0.5 or more. The four quadrants call for
+different work:
 
     strategic     high impact, high risk   partner, plan for failure
     leverage      high impact, low risk    tender, use buying power
@@ -57,7 +58,6 @@ def positions(conn, start, end, home=HOME_COUNTRY):
     everything = sum(row["spend"] for row in rows)
     if not everything:
         return []
-    impact_line = 1 / len(rows)
     found = []
     for row in rows:
         spread = concentration[row["category"]]
@@ -66,8 +66,13 @@ def positions(conn, start, end, home=HOME_COUNTRY):
         risk = (spread.hhi / 10_000 + imports) / 2
         found.append(Position(row["category"], row["spend"], share, spread.suppliers,
                               spread.hhi, imports, risk,
-                              quadrant(share >= impact_line, risk >= RISK_LINE)))
+                              quadrant(share >= impact_line(len(rows)), risk >= RISK_LINE)))
     return sorted(found, key=lambda p: (-p.spend_cents, p.category))
+
+
+def impact_line(categories):
+    """The average share of spend: categories at or above it are high impact."""
+    return 1 / categories if categories else 0.0
 
 
 def quadrant(high_impact, high_risk):

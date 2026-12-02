@@ -55,5 +55,33 @@ class LineTests(unittest.TestCase):
         xml.dom.minidom.parseString(str(charts.line([("a & b", 1), ("c", 2)], str)))
 
 
+class ScatterTests(unittest.TestCase):
+    def draw(self, points, x_line=0.5, y_line=0.5):
+        return str(charts.scatter(points, "x", "y", x_line, y_line, str, str, "ABCD"))
+
+    def places(self, svg):
+        return [(float(x), float(y)) for x, y in re.findall(r'cx="([\d.]+)" cy="([\d.]+)"', svg)]
+
+    def test_dots_sit_on_the_right_side_of_the_lines(self):
+        svg = self.draw([("low", 0.1, 0.1), ("high", 0.9, 0.9)])
+        dashed_x = float(re.search(r'<line x1="([\d.]+)" x2="\1"[^>]*stroke-dasharray', svg)[1])
+        (low_x, low_y), (high_x, high_y) = self.places(svg)
+        self.assertLess(low_x, dashed_x)
+        self.assertGreater(high_x, dashed_x)
+        self.assertGreater(low_y, high_y)  # higher values are drawn nearer the top
+
+    def test_origin_and_scale(self):
+        (origin, top_right) = self.places(self.draw([("o", 0, 0), ("t", 1, 1)], 1, 1))
+        self.assertEqual(origin, (70, 314))
+        # The largest value sits at 1 / 1.1 of the plot, leaving room for its label.
+        self.assertAlmostEqual(top_right[0], 70 + (charts.WIDTH - 230) / 1.1, places=1)
+
+    def test_is_well_formed_and_escaped(self):
+        svg = self.draw([("a & <b>", 0.2, 0.3)])
+        xml.dom.minidom.parseString(svg)
+        self.assertNotIn("<b>", svg)
+        self.assertIn("Nothing to draw", self.draw([]))
+
+
 if __name__ == "__main__":
     unittest.main()

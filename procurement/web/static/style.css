@@ -19,6 +19,7 @@ button { margin-top: 8px; border: 0; border-radius: 4px; background: var(--accen
 .chart { width: 100%; max-width: 760px; height: auto; display: block; margin: 8px 0 20px; }
 .chart text { font-size: 12.5px; fill: var(--ink); }
 .chart .grid { stroke: var(--line); }
+.chart .corner { fill: var(--muted); font-style: italic; }
 .chart a text { fill: var(--accent); }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 8px 0 0; font-size: 13px; }
 .legend span { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 2px; }

@@ -117,6 +117,20 @@ per item. Above zero means we paid more.
 Against last year, PPV equals the price part plus the mix part of the spend change for
 items bought in both years; a test checks this on random data.
 
+`kraljic.py` places each category on a Kraljic matrix. Across: its share of spend.
+Up: supply risk, estimated as the average of its concentration (HHI / 10,000) and the
+share of its spend with suppliers abroad. A share at or above the average share is high
+impact; a risk of 0.5 or more is high. One supplier at home gives exactly 0.5.
+
+| | Low supply risk | High supply risk |
+|---|---|---|
+| High impact | leverage: tender, use buying power | strategic: partner, plan for failure |
+| Low impact | non-critical: simplify buying | bottleneck: secure supply |
+
+ABC looks at spend alone and is right for deciding where to spend analysis time. Kraljic
+is right for choosing how to buy a category. Its risk here is only what orders show; a
+buyer knows about patents, scarce materials and switching costs that the data does not.
+
 ## 7. Show it (`report.py`, `web/`)
 
 The command line prints Markdown. The web app has one module per area in

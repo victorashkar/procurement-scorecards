@@ -30,7 +30,7 @@ login and runs on Flask's development server.
 | Page | What it shows | What you can change |
 |---|---|---|
 | Overview | totals, spend per month and category | period |
-| Spend | totals with ABC class, concentration, off-contract spend, the lines behind each total, why spend changed, price variance | grouping, periods, standard price |
+| Spend | totals with ABC class, concentration, off-contract spend, the lines behind each total, why spend changed, price variance, Kraljic matrix | grouping, periods, standard price |
 | Suppliers | scores and grades, how each score was made, score per quarter, comparison with the cost ratio | period, weights, cost per mistake |
 | Quotes | landed cost per quote, the winner by three methods, why, and how firm it is | volume, cost assumptions, weight of price |
 | Invoices | three-way match problems and the order, receipts and bills behind each | tolerances |

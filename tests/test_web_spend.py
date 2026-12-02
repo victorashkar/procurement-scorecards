@@ -80,6 +80,20 @@ class SpendPageTests(SampleTestCase):
                       self.page("/spend/ppv?standard=last_year&start=2024-01-01&end=2024-03-31"))
         self.page("/spend/ppv?standard=budget", status=400)
 
+    def test_kraljic_page_and_export(self):
+        text = self.page("/spend/kraljic")
+        rows = self.rows("/spend/kraljic.csv")
+        self.assertGreater(len(rows), 4)
+        self.assertAlmostEqual(sum(float(row["share"]) for row in rows), 1.0, places=4)
+        for row in rows:
+            self.assertIn(row["category"], text)
+            self.assertAlmostEqual(float(row["supply_risk"]),
+                                   (int(row["hhi"]) / 10000 + float(row["import_share"])) / 2,
+                                   places=5)
+        self.assertEqual(text.count("<circle"), len(rows))
+        self.assertIn("No linked orders",
+                      self.page("/spend/kraljic?start=1990-01-01&end=1990-12-31"))
+
     def test_empty_period(self):
         text = self.page("/spend/?start=2030-01-01&end=2030-02-01")
         self.assertIn("No orders in this period", text)

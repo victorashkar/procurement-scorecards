@@ -100,6 +100,49 @@ def line(points, show, low=None, high=None):
     return svg(top + height + 28, parts)
 
 
+def scatter(points, x_name, y_name, x_line, y_line, show_x, show_y, corners=("",) * 4):
+    """Labelled dots on two axes that start at 0, cut into four by dashed lines.
+
+    points: (label, x, y). x_line and y_line are where the dashed lines go.
+    corners: names of the four parts, top left, top right, bottom left, bottom right.
+    """
+    if not points:
+        return Markup('<p class="notice">Nothing to draw.</p>')
+    x_high = max(max(x for _, x, _ in points), x_line) * 1.1 or 1
+    y_high = max(max(y for _, _, y in points), y_line) * 1.1 or 1
+    left, top, width, height = 70, 14, WIDTH - 230, 300
+
+    def place(x, y):
+        return left + width * x / x_high, top + height * (1 - y / y_high)
+
+    x0, y0 = place(0, 0)
+    xl, yl = place(x_line, y_line)
+    parts = [f'<line x1="{left}" x2="{left + width}" y1="{y0}" y2="{y0}" class="grid"/>',
+             f'<line x1="{x0}" x2="{x0}" y1="{top}" y2="{y0}" class="grid"/>',
+             f'<line x1="{xl:.1f}" x2="{xl:.1f}" y1="{top}" y2="{y0}" class="grid" '
+             'stroke-dasharray="4 4"/>',
+             f'<line x1="{left}" x2="{left + width}" y1="{yl:.1f}" y2="{yl:.1f}" class="grid" '
+             'stroke-dasharray="4 4"/>',
+             f'<text x="{left + width}" y="{y0 + 20}" text-anchor="end">{escape(x_name)}, '
+             f'line at {escape(show_x(x_line))}</text>',
+             f'<text x="{left - 8}" y="{top + 4}" text-anchor="end">{escape(show_y(y_high))}</text>',
+             f'<text x="{left - 8}" y="{yl + 4:.1f}" text-anchor="end">{escape(show_y(y_line))}</text>',
+             f'<text x="{left + 6}" y="{top + 4}">{escape(y_name)}</text>',
+             f'<text x="{left - 8}" y="{y0 + 4}" text-anchor="end">0</text>']
+    for name, x, y, anchor in zip(corners, (left + 6, left + width - 6) * 2,
+                                  (top + 22, top + 22, y0 - 8, y0 - 8),
+                                  ("start", "end") * 2):
+        parts.append(f'<text x="{x}" y="{y}" text-anchor="{anchor}" class="corner">'
+                     f'{escape(name)}</text>')
+    for label, x, y in points:
+        cx, cy = place(x, y)
+        parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="5" fill="{COLOURS[0]}" '
+                     f'stroke="white" stroke-width="2"><title>{escape(label)}: {escape(x_name)} '
+                     f'{escape(show_x(x))}, {escape(y_name)} {escape(show_y(y))}</title></circle>'
+                     f'<text x="{cx + 9:.1f}" y="{cy + 4:.1f}">{escape(shorten(label, 22))}</text>')
+    return svg(top + height + 30, parts)
+
+
 def whole_dollars(cents):
     return f"${cents / 100:,.0f}"
 
