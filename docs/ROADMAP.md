@@ -3,6 +3,11 @@
 What a buyer or purchasing analyst would still need from this tool, most needed
 first. Finished items are ticked and stay in the list.
 
+Next, in this order: returns after acceptance (they touch every delivery measure,
+because a return must not count as the last delivery), contracts with volume tiers
+(PPV and off-contract spend use one contract price today), duty on CIF value, and a
+supply risk a person can correct, since the Kraljic estimate only sees orders.
+
 ## 1. Use it without a command line
 
 - [x] Web app that starts in two commands and loads sample data or CSV files
@@ -26,6 +31,8 @@ first. Finished items are ticked and stay in the list.
 - [x] Incoterms: which freight and duty the quote already includes
 - [ ] Duty on the customs value (goods plus freight where the country uses CIF)
 - [ ] Contracts with a minimum volume or price tiers
+- [ ] Exchange rates by date, not one fixed rate per currency
+- [ ] Tolerances per supplier or category
 
 ## 3. More than one method
 
@@ -36,7 +43,9 @@ first. Finished items are ticked and stay in the list.
 - [x] Kraljic matrix: spend against supply risk
 - [ ] Supply risk that a person can correct per category
 - [x] Split award between two suppliers, with capacity limits
+- [ ] Price the risk a second source removes (chance and cost of a supplier failing)
 - [x] Order size: yearly EOQ next to lot sizing for uneven demand
+- [ ] A demand forecast for lot sizing instead of last year's orders
 - [x] On time by line, by units and in full (OTIF), and when each is right
 - [x] Early-payment discounts and what it costs to skip them
 
