@@ -3,7 +3,20 @@
 import unittest
 from pathlib import Path
 
-from procurement import award, cost_ratio, db, loader, matching, names, quotes, scorecard, spend
+from procurement import (
+    award,
+    cost_ratio,
+    db,
+    delivery,
+    kraljic,
+    loader,
+    matching,
+    names,
+    ppv,
+    quotes,
+    scorecard,
+    spend,
+)
 
 FOLDER = Path(__file__).parent.parent / "docs" / "example"
 YEAR = ("2025-01-01", "2025-12-31")
@@ -58,6 +71,46 @@ class WorkedExampleTests(unittest.TestCase):
         self.assertAlmostEqual(alpha.cost.total, 13260)
         self.assertAlmostEqual(beta.cost.total, 13141.8)
         self.assertEqual({a.offer.name for a in award.compare(offers, {})}, {"Beta Supply LLC"})
+
+    def test_delivery_four_ways(self):
+        alpha = next(row for row in delivery.by_supplier(self.conn, *YEAR)
+                     if row.supplier_id == "S1")
+        self.assertEqual((alpha.on_time_lines, alpha.on_time_units, alpha.in_full, alpha.otif),
+                         (0.75, 0.725, 0.5, 0.25))
+
+    def test_price_variance_and_kraljic(self):
+        (row,) = ppv.by_item(self.conn, "contract", *YEAR)
+        self.assertEqual((row.spend_cents, row.standard_cents, row.ppv_cents),
+                         (512000, 500000, 12000))
+        self.assertEqual(ppv.by_item(self.conn, "last_year", *YEAR), [])
+        (metals,) = kraljic.positions(self.conn, *YEAR)
+        self.assertAlmostEqual(metals.risk, 0.3313)
+        self.assertEqual(metals.quadrant, "leverage")
+
+    def test_credit_note(self):
+        self.conn.execute("INSERT INTO invoices VALUES ('V7', 'CN-1', 'L2', '2025-03-05', -2, 1010)")
+        self.assertEqual([(p.po_line_id, p.kind) for p in matching.match_all(self.conn)],
+                         [("L3", "PRICE"), ("L5", "DUPLICATE")])
+
+    def test_service(self):
+        self.conn.execute("UPDATE items SET receipt_required = 0")
+        self.assertNotIn("L4", {p.po_line_id for p in matching.match_all(self.conn)})
+        self.assertIsNone(scorecard.measure(self.conn, *YEAR)["S1"]["on_time"])
+
+    def test_early_payment_discount(self):
+        self.conn.execute("UPDATE quotes SET discount_rate = '0.02', discount_days = 10, "
+                          "payment_days = 30 WHERE quote_id = 'Q1'")
+        offers = {o.quote_id: o for o in quotes.compare(self.conn, "RFQ1")}
+        self.assertAlmostEqual(offers["Q1"].cost.terms, -265.78, places=2)
+        self.assertAlmostEqual(offers["Q1"].cost.total, 12994.22, places=2)
+        self.assertEqual(quotes.recommend(list(offers.values())).quote_id, "Q1")
+
+    def test_ddp(self):
+        self.conn.execute("UPDATE quotes SET incoterm = 'DDP' WHERE quote_id = 'Q2'")
+        beta = next(o for o in quotes.compare(self.conn, "RFQ1") if o.quote_id == "Q2")
+        self.assertEqual((beta.cost.order_qty, beta.cost.duty), (600, 0))
+        self.assertAlmostEqual(beta.cost.holding, 972)
+        self.assertAlmostEqual(beta.cost.total, 12553.2)
 
 
 if __name__ == "__main__":

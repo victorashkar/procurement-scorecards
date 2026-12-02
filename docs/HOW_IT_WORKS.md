@@ -31,13 +31,13 @@ For each order line: what did we order, what did we accept, what are we billed?
 | PRICE | billed price above the order price by more than 1%, or more than $100 above the order on one bill | difference x billed units |
 | QUANTITY | more billed than accepted | extra units x order price |
 | OVER_ORDER | more accepted and billed than ordered | units above the order x order price |
-| DUPLICATE | same invoice number apart from punctuation, or an equal bill that goes beyond what was accepted | the whole bill |
+| DUPLICATE | same invoice number apart from punctuation, or an equal bill when earlier bills already cover all that was accepted | the whole bill |
 | NO_RECEIPT | billed, nothing received | the whole bill |
 
-The price check uses two limits because each alone fails somewhere. A 1% share lets
-$500 through on a $50,000 bill; a $100 limit alone would hold a 30-cent difference on a
-cheap item only when the order is large, and let 20% through on a small one. Both
-limits can be changed on the Invoices page.
+The price check uses two limits because each alone fails somewhere. A 1% share alone
+lets $500 through on a $50,000 bill. A $100 limit alone lets a 20% overcharge through
+on a $400 bill. Together they hold both. Both limits can be changed on the Invoices
+page.
 
 Services (repairs, cleaning) have no goods receipt. An item marked
 `receipt_required = no` is matched two ways: its bills are compared with the order
@@ -51,7 +51,9 @@ bill cancels that bill, so neither is checked; any other credit note gives back 
 and lowers the quantity billed before it is compared with what was accepted.
 
 Two equal bills are normal when an order came in two equal shipments. That is why a
-look-alike bill is a duplicate only when the total is more than was accepted.
+look-alike bill with a new number is a duplicate only when the bills before it already
+cover everything accepted. If part of it is still owed (two bills of 5 for 9 accepted
+units), only the extra unit is wrong, and it is a QUANTITY problem.
 
 ## 4. Rate suppliers
 

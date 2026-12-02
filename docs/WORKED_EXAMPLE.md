@@ -92,3 +92,47 @@ The 240 are the units under way: 1,200 x 73 / 365.
 
 Beta's list price is 10% lower, its landed cost only 0.9% lower. Beta wins on lowest
 price, on landed cost and on best value (both suppliers have the neutral score).
+
+## Delivery four ways (Alpha)
+
+| Line | Last delivery on time | Units in time | Accepted | In full | OTIF |
+|---|---|---|---|---|---|
+| L1 | yes | 100 | 100 | yes | yes |
+| L2 | yes | 100 | 98 | no | no |
+| L3 | no (Apr 4) | 0 | 100 | yes | no |
+| L4 | yes | 90 | 90 | no | no |
+
+On time by line 3 of 4 = **75%**, by units 290 / 400 = **72.5%**, in full 2 of 4 =
+**50%**, OTIF 1 of 4 = **25%**.
+
+## Price variance against the contract
+
+All five lines buy the bracket while Alpha's contract at $10.00 is live, so it is the
+standard for every line, Beta's included. Paid $5,120, at standard 500 x $10.00 =
+$5,000: PPV **+$120.00**. Against last year there is no standard: nothing was bought
+in 2024.
+
+## Kraljic matrix
+
+One category, so Metals has the whole spend and is high impact. Supply risk =
+(HHI 6,626 / 10,000 + 0% abroad) / 2 = **0.33**, below 0.5: **leverage**. Tender it.
+
+## What the newer rules would change
+
+These rows are not in the files; `tests/test_worked_example.py` adds them one at a
+time to check the result.
+
+- **Credit note.** Alpha sends a credit note of -2 units at $10.10 for L2. Billed is
+  now 100 - 2 = 98, the same as accepted: the $20.20 QUANTITY problem disappears.
+- **Service.** If the bracket were a service (`receipt_required = no`), the receipts
+  would not count: L4 billed 90 of 100 ordered, no problem; L3's late receipt would
+  not make Alpha late.
+- **Early-payment discount.** Alpha offers 2/10 net 30 on Q1. Paying in 10 days is
+  worth 0.02 + 0.98 x 0.08 x 10 / 365 = 2.2148% of the goods, paying at 30 days only
+  0.08 x 30 / 365 = 0.6575%, so the buyer pays early. Terms = -12,000 x 2.2148% =
+  -$265.78, and Alpha's total falls to **$12,994.22**, below Beta's $13,141.80.
+  Skipping the discount would cost 0.02 / 0.98 x 365 / 20 = 37.2% a year.
+- **DDP.** Beta quotes the same price delivered duty paid. Duty ($540) goes, and a
+  unit in stock is worth $9.00 instead of $9.45, so holding a unit costs $1.80. 600 an
+  order is still cheapest: 2 x $150 + 540 x $1.80 = $1,272 against $1,302 for 300.
+  Beta's total: 13,141.80 - 540 - 540 x 0.09 = **$12,553.20**.
